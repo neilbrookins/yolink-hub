@@ -165,6 +165,7 @@ class BatterySinceSensor(YoLinkHubEntity, RestoreEntity, SensorEntity):
     """
 
     _attr_device_class = SensorDeviceClass.TIMESTAMP
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
 
     def __init__(self, coordinator: YoLinkHubCoordinator) -> None:
         super().__init__(coordinator, "battery_since")

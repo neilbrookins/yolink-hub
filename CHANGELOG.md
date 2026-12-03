@@ -3,6 +3,17 @@
 Each version's notes. A release on GitHub is made from its section here
 by running the Release workflow (Actions tab): see .github/workflows/release.yml.
 
+## 0.1.10
+
+### Changed
+- **Local network, YoLink cloud and Battery state since moved to the
+  Diagnostic section.** The main section now holds what answers "is my hub
+  OK?": Status, Online, DC and Battery. Status already sums up Local network
+  and YoLink cloud, and Battery state since is a detail of Battery, like Last
+  cloud check. Entity IDs, history and automations are unaffected; only
+  auto-generated dashboards and default voice-assistant exposure treat
+  diagnostic entities differently.
+
 ## 0.1.9
 
 ### Changed

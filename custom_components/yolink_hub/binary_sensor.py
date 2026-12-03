@@ -43,6 +43,7 @@ DESCRIPTIONS: tuple[HubBinaryDescription, ...] = (
     HubBinaryDescription(
         key="local_network",
         device_class=BinarySensorDeviceClass.CONNECTIVITY,
+        entity_category=EntityCategory.DIAGNOSTIC,
         is_on_fn=lambda d: d.local_reachable,
         available_fn=lambda d: d.local_reachable is not None,
         attrs_fn=lambda d: {"mac": d.local_mac, "expected_mac": d.expected_mac},
@@ -51,6 +52,7 @@ DESCRIPTIONS: tuple[HubBinaryDescription, ...] = (
     HubBinaryDescription(
         key="yolink_cloud",
         device_class=BinarySensorDeviceClass.CONNECTIVITY,
+        entity_category=EntityCategory.DIAGNOSTIC,
         is_on_fn=lambda d: d.cloud_reachable,
     ),
     HubBinaryDescription(

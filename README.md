@@ -12,11 +12,11 @@ Everything appears on one **hub device** page. State names match the YoLink app'
 |---|---|---|
 | Status | Online / Offline / YoLink cloud unreachable, hub reachable on LAN / … | Cloud + local ping combined |
 | Online | Connected / Disconnected | YoLink cloud (`Hub.getState`) |
-| Local network | Connected / Disconnected | Ping of the hub's LAN address |
-| YoLink cloud | Connected / Disconnected | Whether Home Assistant can reach the YoLink API |
+| Local network *(diagnostic)* | Connected / Disconnected | Ping of the hub's LAN address |
+| YoLink cloud *(diagnostic)* | Connected / Disconnected | Whether Home Assistant can reach the YoLink API |
 | DC | Connected / Disconnected | `other.power.dc` |
 | Battery | Supply / Charging / Standby | `other.power.batteryState` 1 / 2 / 3 |
-| Battery state since | When the current battery state began, shown as "12 minutes ago" (the API has no charge percentage) | Tracked by the integration |
+| Battery state since *(diagnostic)* | When the current battery state began, shown as "12 minutes ago" (the API has no charge percentage) | Tracked by the integration |
 | Last cloud check *(diagnostic)* | When the YoLink cloud was last asked, with the reason as an attribute | |
 | Firmware *(diagnostic)* | e.g. 1316 | `version` |
 | Ethernet, Wi-Fi *(diagnostic)* | Connected / Not Connected, with IP, gateway and mask as attributes | `eth`, `wifi` |
