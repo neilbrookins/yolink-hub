@@ -13,7 +13,7 @@ mod('aiohttp', ClientError=ClientError, ClientTimeout=lambda **k: None, ClientSe
 class SocketPermissionError(Exception): pass
 PING={'alive':True}
 async def async_ping(host, **k):
-    return types.SimpleNamespace(is_alive=PING['alive'])
+    return types.SimpleNamespace(is_alive=PING['alive'], address=host)
 mod('icmplib', SocketPermissionError=SocketPermissionError, async_ping=async_ping)
 # homeassistant stubs
 mod('homeassistant'); mod('homeassistant.helpers'); mod('homeassistant.components')
@@ -60,6 +60,8 @@ mod('homeassistant.components.binary_sensor', BinarySensorDeviceClass=BDC, Binar
 class EC(enum.Enum): DIAGNOSTIC='diagnostic'
 mod('homeassistant.const', EntityCategory=EC, Platform=None)
 mod('homeassistant.helpers.entity_platform', AddEntitiesCallback=object)
+mod('homeassistant.helpers.entity_registry', async_get=lambda h: None)
+sys.modules['homeassistant.helpers'].entity_registry=sys.modules['homeassistant.helpers.entity_registry']
 # load package
 pkg=mod('custom_components'); pkg.__path__=[str(R/'custom_components')]
 import importlib
@@ -68,6 +70,7 @@ coordm=importlib.import_module('custom_components.yolink_hub.coordinator')
 sensorm=importlib.import_module('custom_components.yolink_hub.sensor')
 binm=importlib.import_module('custom_components.yolink_hub.binary_sensor')
 apim=importlib.import_module('custom_components.yolink_hub.api')
+coordm.read_arp_mac=lambda ip: ARP.get(ip)
 
 class FakeApi:
     def __init__(s, replies): s.replies=list(replies); s.calls=0; s.invalidated=0
@@ -78,7 +81,12 @@ class FakeApi:
     def invalidate_token(s): s.invalidated+=1
     async def device_list(s): return [{'deviceId':'hub1','token':'NEWTOKEN'}]
 updates=[]
-hass=types.SimpleNamespace(config_entries=types.SimpleNamespace(async_update_entry=lambda e,data: updates.append(data['hub_token'])))
+ARP={}   # IP -> MAC that Home Assistant's ARP table would show
+def _update_entry(e, data=None, options=None):
+    if data is not None: updates.append(data['hub_token']); e.data=data
+    if options is not None: e.options=options
+async def _executor(fn, *a): return fn(*a)
+hass=types.SimpleNamespace(config_entries=types.SimpleNamespace(async_update_entry=_update_entry), async_add_executor_job=_executor)
 fx=lambda n: json.loads((R/'tests/fixtures'/f'{n}.json').read_text())
 def show(c):
     d=c.data
@@ -210,4 +218,37 @@ async def main():
     print('   retried after the empty reply and got a token: OK')
     print(f"   what gets logged about the refusal: {apim._token_error_detail({'code':'010000','msg':'Service busy','access_token':None,'client_secret':'x'})}")
     print('TOKEN-RETRY TEST PASSED')
+    print('--- Ping switch and MAC check ---')
+    HUB_MAC='d8:8b:4c:05:01:58'
+    # Switch off (brother's rink): no ping, cloud-only status
+    entry=ConfigEntry({'hub_id':'d88b4c1613010158','hub_type':'Hub','hub_token':'T','hub_name':'Rink Hub'},
+                      {'ping_enabled':False,'local_host':'192.168.1.50','scan_interval':60})
+    c=coordm.YoLinkHubCoordinator(hass, entry, FakeApi([fx('normal')])); await c.async_start_pinging(); c.data=await c._async_update_data()
+    print('   ping off      :', c.local_host, c.data.status, c.data.local_reachable); assert c.local_host is None and c.data.status=='online'
+    # Older entry (address, no switch, no MAC yet): ping on, MAC learned and saved once
+    ARP['192.168.0.250']=HUB_MAC; PING['alive']=True
+    entry=ConfigEntry({'hub_id':'d88b4c1613010158','hub_type':'Hub','hub_token':'T','hub_name':'Pro Hub'},
+                      {'local_host':'192.168.0.250','scan_interval':60})
+    c=coordm.YoLinkHubCoordinator(hass, entry, FakeApi([fx('normal')]*3)); await c.async_start_pinging(); c.data=await c._async_update_data()
+    print('   learned MAC   :', entry.options.get('ping_mac'), c.data.status); assert entry.options['ping_mac']==HUB_MAC and c.data.status=='online'
+    # Another device takes the address: ping ignored, Needs review on, no cloud follow-ups
+    TIMERS.clear(); calls=c.api.calls
+    c2=coordm.YoLinkHubCoordinator(hass, entry, c.api); await c2.async_start_pinging(); c2.data=await c2._async_update_data()
+    cb,_=TIMERS[-1]
+    ARP['192.168.0.250']='3c:52:82:11:22:33'; await cb(None)
+    d=c2.data
+    print('   other device  :', d.local_reachable, d.status, d.review_reasons)
+    assert d.local_reachable is None and d.status=='online' and 'different device' in d.review_reasons[0]
+    assert c2.api.calls==calls+1  # only its own startup check
+    ARP['192.168.0.250']=HUB_MAC; await cb(None)
+    for t in list(TASKS): await t
+    TASKS.clear()
+    print('   hub back      :', c2.data.local_reachable, c2.data.review_reasons); assert c2.data.local_reachable is True and c2.data.review_reasons==[]
+    # Router/VPN in between: MAC not visible, ping trusted
+    ARP.clear()
+    entry=ConfigEntry({'hub_id':'d88b4c1613010158','hub_type':'Hub','hub_token':'T','hub_name':'VPN Hub'},
+                      {'ping_enabled':True,'local_host':'10.8.0.50','ping_mac':None,'scan_interval':60})
+    c=coordm.YoLinkHubCoordinator(hass, entry, FakeApi([fx('normal')])); await c.async_start_pinging(); c.data=await c._async_update_data()
+    print('   over VPN      :', c.data.local_reachable, c.data.status); assert c.data.local_reachable is True and c.data.status=='online'
+    print('PING-SWITCH TEST PASSED')
 asyncio.run(main())

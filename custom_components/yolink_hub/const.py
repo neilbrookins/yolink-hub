@@ -15,6 +15,8 @@ CONF_HUB_MODEL = "hub_model"
 CONF_LOCAL_HOST = "local_host"
 CONF_SCAN_INTERVAL = "scan_interval"  # YoLink cloud check interval
 CONF_PING_INTERVAL = "ping_interval"  # local ping interval
+CONF_PING_ENABLED = "ping_enabled"  # ping the hub on this network at all
+CONF_PING_MAC = "ping_mac"  # MAC that answered when the ping was turned on
 
 DEFAULT_SCAN_INTERVAL = 60  # seconds
 MIN_SCAN_INTERVAL = 30

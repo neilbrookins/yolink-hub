@@ -3,6 +3,29 @@
 Each version's notes. A release on GitHub is made from its section here
 by running the Release workflow (Actions tab): see .github/workflows/release.yml.
 
+## 0.1.8
+
+### Added
+- **"Ping the hub on this network" switch**, in setup and under Configure.
+  Leave it off when the hub is at another location (Home Assistant at home,
+  hub at a business, say): the hub is still monitored through the YoLink
+  cloud, and the Local network sensor is removed rather than left
+  unavailable.
+- **Address check.** Many homes use the same addresses (192.168.1.x), so the
+  hub's address could belong to something else on this network. Home
+  Assistant pings the address and reads the MAC of whatever answered.
+  YoLink's prefix (D8:8B:4C) turns the switch on by default; on a Pro Hub
+  the MAC also ends with the hub's own ID digits, which is reported as
+  "Confirmed: your hub". Anything else leaves it off, with a note saying
+  what answered. It never blocks: turning the ping on anyway takes one more
+  Submit (for other hub models, or a hub reached over a VPN).
+- **A different device at the hub's address is caught.** The MAC that
+  answered when the ping was turned on is remembered; if another device
+  later answers there (the router gave the address away, say), Needs
+  review says so and the ping result is ignored until it's sorted out.
+  Existing setups learn the hub's MAC on their first ping.
+- Local network shows the answering MAC and the expected one as attributes.
+
 ## 0.1.7
 
 ### Fixed

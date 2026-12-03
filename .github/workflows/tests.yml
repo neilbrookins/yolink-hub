@@ -21,6 +21,6 @@ jobs:
           python-version: "3.13"
       - run: pip install pytest
       - name: Parsing tests
-        run: pytest -v tests/test_status.py
+        run: pytest -v tests/test_status.py tests/test_localcheck.py
       - name: Simulation of every outage combination
         run: python3 tests/simulate_ha.py

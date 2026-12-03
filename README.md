@@ -55,7 +55,9 @@ Anything new or unexpected turns on **Needs review** and lists the reason, so it
 
 1. In the YoLink app: **Settings → Account → Advanced Settings → User Access Credentials**. Tap **+** if none exist, then copy the **UAID** and **Secret Key**.
 2. Enter them in Home Assistant. If the account has more than one hub, pick one.
-3. Enter the hub's LAN IP address for the local check (suggested from what the hub reports; a DHCP reservation for the hub is recommended), how often to ping it (5–60 seconds, default 10), and how often to check the YoLink cloud (30–300 seconds, default 60).
+3. Choose whether to **ping the hub on this network**. Turn it off if the hub is at another location: it's still monitored through the YoLink cloud. If it's on, enter the hub's LAN IP address (a DHCP reservation for the hub is recommended), how often to ping it (5–60 seconds, default 10), and how often to check the YoLink cloud (30–300 seconds, default 60).
+
+   The integration checks what answers at that address: a YoLink MAC address (prefix D8:8B:4C) turns the ping on by default, anything else leaves it off and says what it found. You can still turn it on, for example for another hub model or a hub reached over a VPN. If a different device answers at the address later, **Needs review** turns on.
 
 These settings can be changed later under the integration's **Configure** button.
 

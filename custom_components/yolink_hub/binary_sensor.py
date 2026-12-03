@@ -14,8 +14,10 @@ from homeassistant.components.binary_sensor import (
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
+from .const import DOMAIN
 from .coordinator import YoLinkHubCoordinator
 from .entity import YoLinkHubEntity
 from .status import HubData
@@ -43,6 +45,7 @@ DESCRIPTIONS: tuple[HubBinaryDescription, ...] = (
         device_class=BinarySensorDeviceClass.CONNECTIVITY,
         is_on_fn=lambda d: d.local_reachable,
         available_fn=lambda d: d.local_reachable is not None,
+        attrs_fn=lambda d: {"mac": d.local_mac, "expected_mac": d.expected_mac},
         needs_local_host=True,
     ),
     HubBinaryDescription(
@@ -64,6 +67,17 @@ async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
     coordinator: YoLinkHubCoordinator = entry.runtime_data
+    if not coordinator.local_host:
+        # Ping turned off: remove the Local network sensor instead of leaving
+        # it behind as "unavailable".
+        registry = er.async_get(hass)
+        for desc in DESCRIPTIONS:
+            if desc.needs_local_host:
+                entity_id = registry.async_get_entity_id(
+                    "binary_sensor", DOMAIN, f"{coordinator.hub_id}_{desc.key}"
+                )
+                if entity_id:
+                    registry.async_remove(entity_id)
     async_add_entities(
         HubBinarySensor(coordinator, desc)
         for desc in DESCRIPTIONS

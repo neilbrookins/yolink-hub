@@ -13,8 +13,6 @@ import asyncio
 from datetime import datetime, timedelta
 import logging
 
-from icmplib import SocketPermissionError, async_ping
-
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
@@ -28,7 +26,9 @@ from .const import (
     CONF_HUB_TOKEN,
     CONF_HUB_TYPE,
     CONF_LOCAL_HOST,
+    CONF_PING_ENABLED,
     CONF_PING_INTERVAL,
+    CONF_PING_MAC,
     CONF_SCAN_INTERVAL,
     DEFAULT_PING_INTERVAL,
     DEFAULT_SCAN_INTERVAL,
@@ -36,11 +36,9 @@ from .const import (
     DOMAIN,
     FOLLOW_UP_EVERY,
     FOLLOW_UP_WINDOW,
-    PING_COUNT,
-    PING_INTERVAL_WITHIN,
     RECOVERY_FIRST_CHECK,
-    PING_TIMEOUT,
 )
+from .localcheck import Pinger, normalize_mac, read_arp_mac
 from .status import KNOWN_CODES, HubData, parse
 
 _LOGGER = logging.getLogger(__name__)
@@ -66,14 +64,17 @@ class YoLinkHubCoordinator(DataUpdateCoordinator[HubData]):
         self.hub_id: str = entry.data[CONF_HUB_ID]
         self.hub_type: str = entry.data[CONF_HUB_TYPE]
         self._hub_token: str = entry.data[CONF_HUB_TOKEN]
-        self.local_host: str | None = (
-            entry.options.get(CONF_LOCAL_HOST, entry.data.get(CONF_LOCAL_HOST)) or None
-        )
-        self.ping_interval = int(
-            entry.options.get(CONF_PING_INTERVAL, DEFAULT_PING_INTERVAL)
-        )
+        opts = entry.options
+        host = (opts.get(CONF_LOCAL_HOST, entry.data.get(CONF_LOCAL_HOST)) or "").strip()
+        # Entries from before 0.1.8 have no switch: an address meant "ping it".
+        ping_on = opts.get(CONF_PING_ENABLED, bool(host))
+        self.local_host: str | None = host if ping_on and host else None
+        self._expected_mac: str | None = normalize_mac(opts.get(CONF_PING_MAC))
+        self._local_mac: str | None = None
+        self._mac_mismatch: str | None = None
+        self._pinger = Pinger()
+        self.ping_interval = int(opts.get(CONF_PING_INTERVAL, DEFAULT_PING_INTERVAL))
         self._cloud_was_down = False
-        self._privileged_ping: bool | None = None
         self._local: bool | None = None  # latest ping result
         self._pinging = False
         self._reply: dict | None = None  # latest cloud reply (None = unreachable)
@@ -106,6 +107,10 @@ class YoLinkHubCoordinator(DataUpdateCoordinator[HubData]):
         if local == self._local:
             return
         self._local = local
+        if local is None:  # a different device answers: show that, ask nothing
+            if self.data is not None:
+                self.async_set_updated_data(self._build())
+            return
         _LOGGER.info(
             "Hub %s %s on the LAN; checking the YoLink cloud now",
             self.local_host,
@@ -144,7 +149,10 @@ class YoLinkHubCoordinator(DataUpdateCoordinator[HubData]):
         return data
 
     def _build(self) -> HubData:
-        data = parse(self._reply, self._local if self.local_host else None, self._extra)
+        extra = [*self._extra, *([self._mac_mismatch] if self._mac_mismatch else [])]
+        data = parse(self._reply, self._local if self.local_host else None, extra)
+        data.local_mac = self._local_mac
+        data.expected_mac = self._expected_mac
         data.cloud_checked_at = self._checked_at
         data.cloud_check_reason = self._check_reason
         return data
@@ -207,27 +215,38 @@ class YoLinkHubCoordinator(DataUpdateCoordinator[HubData]):
             _LOGGER.info("YoLink cloud reachable again")
         self._cloud_was_down = not ok
 
-    async def _ping(self) -> bool:
-        """Ping the hub's LAN address; True if any reply comes back."""
-        tries = [self._privileged_ping] if self._privileged_ping is not None else [False, True]
-        for privileged in tries:
-            try:
-                host = await async_ping(
-                    self.local_host,
-                    count=PING_COUNT,
-                    interval=PING_INTERVAL_WITHIN,
-                    timeout=PING_TIMEOUT,
-                    privileged=privileged,
+    async def _ping(self) -> bool | None:
+        """Ping the hub. True/False, or None while a different device answers."""
+        alive = await self._pinger.ping(self.local_host)
+        if not alive:
+            return False
+        mac = await self.hass.async_add_executor_job(
+            read_arp_mac, self._pinger.address or self.local_host
+        )
+        if mac is None:  # can't see it (router or VPN in between): trust the ping
+            return True
+        self._local_mac = mac
+        if self._expected_mac is None:
+            # Remember what answered (entries set up before 0.1.8, or no MAC seen then).
+            self._expected_mac = mac
+            self.hass.config_entries.async_update_entry(
+                self.config_entry, options={**self.config_entry.options, CONF_PING_MAC: mac}
+            )
+            return True
+        if mac != self._expected_mac:
+            if self._mac_mismatch is None:
+                _LOGGER.warning(
+                    "A different device (MAC %s) now answers at %s; expected %s",
+                    mac, self.local_host, self._expected_mac,
                 )
-            except SocketPermissionError:
-                continue
-            except Exception as err:  # noqa: BLE001  name lookup or socket errors
-                _LOGGER.debug("Ping to %s failed: %s", self.local_host, err)
-                return False
-            self._privileged_ping = privileged
-            return host.is_alive
-        _LOGGER.error("No permission to send ping packets")
-        return False
+            self._mac_mismatch = (
+                f"A different device (MAC {mac}) now answers at {self.local_host}; "
+                f"the hub was {self._expected_mac}. Local ping ignored; check the "
+                "hub's address, or turn the ping off and on again under Configure"
+            )
+            return None
+        self._mac_mismatch = None
+        return True
 
     def _update_device(self, data: HubData) -> None:
         """Keep the device page's firmware version current."""

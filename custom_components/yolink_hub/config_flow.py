@@ -1,4 +1,4 @@
-"""UI setup: credentials, pick the hub, local address and polling interval."""
+"""UI setup: credentials, pick the hub, local ping and polling intervals."""
 
 from __future__ import annotations
 
@@ -16,6 +16,7 @@ from homeassistant.config_entries import (
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
+    BooleanSelector,
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
@@ -35,7 +36,9 @@ from .const import (
     CONF_HUB_TOKEN,
     CONF_HUB_TYPE,
     CONF_LOCAL_HOST,
+    CONF_PING_ENABLED,
     CONF_PING_INTERVAL,
+    CONF_PING_MAC,
     CONF_SCAN_INTERVAL,
     CONF_SECRET_KEY,
     CONF_UAID,
@@ -48,13 +51,16 @@ from .const import (
     MIN_SCAN_INTERVAL,
 )
 
+from .localcheck import DEFAULT_ON, LocalCheck, async_check
+
 _LOGGER = logging.getLogger(__name__)
 
 
-def _settings_schema(host: str, ping: int, cloud: int) -> vol.Schema:
-    """Local address, ping interval and cloud interval (setup and options)."""
+def _settings_schema(ping_on: bool, host: str, ping: int, cloud: int) -> vol.Schema:
+    """Ping switch, hub address, ping interval and cloud interval."""
     return vol.Schema(
         {
+            vol.Required(CONF_PING_ENABLED, default=ping_on): BooleanSelector(),
             vol.Optional(CONF_LOCAL_HOST, description={"suggested_value": host}): TextSelector(),
             vol.Required(CONF_PING_INTERVAL, default=ping): _interval_selector(
                 MIN_PING_INTERVAL, MAX_PING_INTERVAL, 5
@@ -66,12 +72,68 @@ def _settings_schema(host: str, ping: int, cloud: int) -> vol.Schema:
     )
 
 
-def _settings(user_input: dict[str, Any]) -> dict[str, Any]:
-    return {
-        CONF_LOCAL_HOST: (user_input.get(CONF_LOCAL_HOST) or "").strip(),
-        CONF_PING_INTERVAL: int(user_input[CONF_PING_INTERVAL]),
-        CONF_SCAN_INTERVAL: int(user_input[CONF_SCAN_INTERVAL]),
-    }
+class LocalSettings:
+    """The local-ping form, shared by setup and Configure.
+
+    A check of the address (ping plus MAC) picks the switch's starting
+    position and is described on the form. It never blocks: turning the ping
+    on for an address that doesn't look like the hub just asks for one more
+    Submit, after the form says what answered there.
+    """
+
+    def __init__(self, hass, hub_id: str) -> None:
+        self._hass = hass
+        self._hub_id = hub_id
+        self._check: LocalCheck | None = None
+        self._confirmed_host: str | None = None
+
+    async def check(self, host: str) -> LocalCheck:
+        host = (host or "").strip()
+        if self._check is None or self._check.host != host:
+            self._check = await async_check(self._hass, host, self._hub_id)
+        return self._check
+
+    async def initial(self, host: str, current: dict[str, Any] | None) -> tuple[vol.Schema, dict[str, str]]:
+        """Form for a first showing: switch on by default only for a YoLink MAC."""
+        result = await self.check(host)
+        current = current or {}
+        ping_on = current.get(CONF_PING_ENABLED, result.kind in DEFAULT_ON)
+        schema = _settings_schema(
+            ping_on,
+            host,
+            current.get(CONF_PING_INTERVAL, DEFAULT_PING_INTERVAL),
+            current.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL),
+        )
+        return schema, {"check": result.message}
+
+    async def submit(
+        self, user_input: dict[str, Any]
+    ) -> tuple[dict[str, Any] | None, vol.Schema, dict[str, str], dict[str, str]]:
+        """(options to save, or None plus the form to show again with errors)."""
+        host = (user_input.get(CONF_LOCAL_HOST) or "").strip()
+        ping_on = bool(user_input.get(CONF_PING_ENABLED))
+        options = {
+            CONF_PING_ENABLED: ping_on,
+            CONF_LOCAL_HOST: host,
+            CONF_PING_INTERVAL: int(user_input[CONF_PING_INTERVAL]),
+            CONF_SCAN_INTERVAL: int(user_input[CONF_SCAN_INTERVAL]),
+            CONF_PING_MAC: None,
+        }
+        schema = _settings_schema(
+            ping_on, host, options[CONF_PING_INTERVAL], options[CONF_SCAN_INTERVAL]
+        )
+        if not ping_on:
+            return options, schema, {}, {}
+        if not host:
+            return None, schema, {"check": "Enter the hub's address to ping it."}, {
+                CONF_LOCAL_HOST: "host_required"
+            }
+        result = await self.check(host)
+        if result.kind not in DEFAULT_ON and self._confirmed_host != host:
+            self._confirmed_host = host  # the next Submit turns it on anyway
+            return None, schema, {"check": result.message}, {"base": "confirm_ping"}
+        options[CONF_PING_MAC] = result.mac  # remembered to spot a different device later
+        return options, schema, {}, {}
 
 
 def _is_hub(dev: dict[str, Any]) -> bool:
@@ -100,6 +162,8 @@ class YoLinkHubConfigFlow(ConfigFlow, domain=DOMAIN):
         self._hubs: list[dict[str, Any]] = []
         self._hub: dict[str, Any] = {}
         self._api: YoLinkApi | None = None
+        self._local: LocalSettings | None = None
+        self._suggested_host = ""
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Ask for the YoLink User Access Credentials."""
@@ -167,43 +231,46 @@ class YoLinkHubConfigFlow(ConfigFlow, domain=DOMAIN):
         return await self.async_step_local()
 
     async def async_step_local(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Local address to ping, and how often to poll."""
+        """Whether and where to ping the hub, and how often to check."""
+        hub = self._hub
+        if self._local is None:
+            self._local = LocalSettings(self.hass, hub["deviceId"])
+        placeholders = {"hub": hub.get("name", "")}
         if user_input is not None:
-            hub = self._hub
-            return self.async_create_entry(
-                title=hub.get("name") or "YoLink Hub",
-                data={
-                    **self._creds,
-                    CONF_HUB_ID: hub["deviceId"],
-                    CONF_HUB_TOKEN: hub["token"],
-                    CONF_HUB_TYPE: hub["type"],
-                    CONF_HUB_NAME: hub.get("name") or "YoLink Hub",
-                    CONF_HUB_MODEL: hub.get("modelName"),
-                },
-                options=_settings(user_input),
+            options, schema, extra, errors = await self._local.submit(user_input)
+            if options is not None:
+                return self.async_create_entry(
+                    title=hub.get("name") or "YoLink Hub",
+                    data={
+                        **self._creds,
+                        CONF_HUB_ID: hub["deviceId"],
+                        CONF_HUB_TOKEN: hub["token"],
+                        CONF_HUB_TYPE: hub["type"],
+                        CONF_HUB_NAME: hub.get("name") or "YoLink Hub",
+                        CONF_HUB_MODEL: hub.get("modelName"),
+                    },
+                    options=options,
+                )
+            return self.async_show_form(
+                step_id="local", data_schema=schema, errors=errors,
+                description_placeholders={**placeholders, **extra},
             )
 
-        # Suggest the address the hub reports for itself.
-        suggested = ""
+        # Start from the address the hub reports for itself.
         try:
-            reply = await self._api.get_state(
-                self._hub["type"], self._hub["deviceId"], self._hub["token"]
-            )
+            reply = await self._api.get_state(hub["type"], hub["deviceId"], hub["token"])
             data = reply.get("data") or {}
             for link in ("eth", "wifi"):
                 part = data.get(link) or {}
                 if part.get("enable") and part.get("ip"):
-                    suggested = part["ip"]
+                    self._suggested_host = part["ip"]
                     break
         except (YoLinkCloudError, YoLinkAuthError):
             pass
-
+        schema, extra = await self._local.initial(self._suggested_host, None)
         return self.async_show_form(
-            step_id="local",
-            data_schema=_settings_schema(
-                suggested, DEFAULT_PING_INTERVAL, DEFAULT_SCAN_INTERVAL
-            ),
-            description_placeholders={"hub": self._hub.get("name", "")},
+            step_id="local", data_schema=schema,
+            description_placeholders={**placeholders, **extra},
         )
 
     @staticmethod
@@ -213,17 +280,27 @@ class YoLinkHubConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class YoLinkHubOptionsFlow(OptionsFlow):
-    """Change the local address or polling interval later."""
+    """Change the local ping or polling intervals later."""
+
+    def __init__(self) -> None:
+        self._local: LocalSettings | None = None
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        if self._local is None:
+            self._local = LocalSettings(self.hass, self.config_entry.data[CONF_HUB_ID])
         if user_input is not None:
-            return self.async_create_entry(data=_settings(user_input))
-        opts = self.config_entry.options
+            options, schema, extra, errors = await self._local.submit(user_input)
+            if options is not None:
+                return self.async_create_entry(data=options)
+            return self.async_show_form(
+                step_id="init", data_schema=schema, errors=errors,
+                description_placeholders=extra,
+            )
+        opts = dict(self.config_entry.options)
+        host = opts.get(CONF_LOCAL_HOST, "")
+        # Entries from before 0.1.8 have no switch: an address meant "ping it".
+        opts.setdefault(CONF_PING_ENABLED, bool(host))
+        schema, extra = await self._local.initial(host, opts)
         return self.async_show_form(
-            step_id="init",
-            data_schema=_settings_schema(
-                opts.get(CONF_LOCAL_HOST, ""),
-                opts.get(CONF_PING_INTERVAL, DEFAULT_PING_INTERVAL),
-                opts.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL),
-            ),
+            step_id="init", data_schema=schema, description_placeholders=extra
         )

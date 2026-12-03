@@ -18,8 +18,9 @@
       },
       "local": {
         "title": "{hub}: local check and polling",
-        "description": "Enter the hub's LAN IP address so Home Assistant can ping it directly. This tells a local hub outage apart from an internet or YoLink cloud outage, and when the ping result changes the YoLink cloud is checked right away. Leave it empty to skip the local check.",
+        "description": "Home Assistant can also ping the hub on your network, which tells a hub outage apart from an internet or YoLink cloud outage. Use it only when the hub is on the same network as Home Assistant (or reachable over a VPN); a hub at another location is still monitored through the YoLink cloud.\n\nAddress check: {check}",
         "data": {
+          "ping_enabled": "Ping the hub on this network",
           "local_host": "Hub IP address on your network",
           "ping_interval": "Ping the hub every",
           "scan_interval": "Check the YoLink cloud every"
@@ -29,7 +30,9 @@
     "error": {
       "invalid_auth": "YoLink rejected the UAID or Secret Key.",
       "cannot_connect": "Could not reach the YoLink cloud. Try again.",
-      "no_hubs": "No hub was found on this YoLink account."
+      "no_hubs": "No hub was found on this YoLink account.",
+      "host_required": "Enter the hub's IP address, or turn the ping off.",
+      "confirm_ping": "The device at this address may not be your hub (see the address check). Submit again to ping it anyway."
     },
     "abort": {
       "already_configured": "This hub is already set up.",
@@ -41,11 +44,17 @@
       "init": {
         "title": "YoLink Hub options",
         "data": {
-          "local_host": "Hub IP address on your network (empty = no local check)",
+          "ping_enabled": "Ping the hub on this network",
+          "local_host": "Hub IP address on your network",
           "ping_interval": "Ping the hub every",
           "scan_interval": "Check the YoLink cloud every"
-        }
+        },
+        "description": "Address check: {check}"
       }
+    },
+    "error": {
+      "host_required": "Enter the hub's IP address, or turn the ping off.",
+      "confirm_ping": "The device at this address may not be your hub (see the address check). Submit again to ping it anyway."
     }
   },
   "entity": {

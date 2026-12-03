@@ -110,6 +110,8 @@ class HubData:
     review_reasons: list[str] = field(default_factory=list)
     cloud_checked_at: Any = None  # when the cloud was last asked (set by the coordinator)
     cloud_check_reason: str | None = None  # scheduled / ping failed / ping recovered / startup
+    local_mac: str | None = None  # MAC answering the ping (set by the coordinator)
+    expected_mac: str | None = None  # MAC remembered when the ping was turned on
 
 
 def _flatten(value: Any, prefix: str = "") -> dict[str, Any]:
