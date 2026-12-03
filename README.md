@@ -47,8 +47,12 @@ Anything new or unexpected turns on **Needs review** and lists the reason, so it
 
 ## Installation
 
-1. In HACS (the Marketplace), add `https://github.com/neilbrookins/yolink-hub` as a custom repository, category **Integration**, and download **YoLink Hub**.
-2. Restart Home Assistant.
+1. Press this button to open the integration in your Home Assistant's Marketplace (HACS before Home Assistant 2026.11), then download **YoLink Hub**:
+
+   [![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=neilbrookins&repository=yolink-hub&category=integration)
+
+   The first time, it asks for your Home Assistant's address. As YoLink Hub isn't in Marketplace's own list yet, it is added as a custom repository, which Marketplace does only with Home Assistant connected to GitHub (it asks, once). If the button doesn't work for you, add it by hand: in Marketplace (or HACS), open the menu (⋮) → **Custom repositories** (or **Add by link**), add `https://github.com/neilbrookins/yolink-hub` as an **Integration**.
+2. With HACS (Home Assistant before 2026.11), restart Home Assistant. With Marketplace (2026.11 and later), a new integration needs no restart: go on to step 3. (Updating it later does still need a restart, either way.)
 3. **Settings → Devices & services → Add integration → YoLink Hub.**
 
 ## Setup
