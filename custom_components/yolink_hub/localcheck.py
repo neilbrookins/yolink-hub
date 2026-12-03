@@ -11,6 +11,11 @@ whatever answered, and that MAC is compared with YoLink's:
   That ending is a bonus confirmation, never a requirement, since it is only
   known from one hub so far.
 
+The network numbers (subnet, mask, gateway) are deliberately not used:
+large networks route between VLANs, so a hub on another subnet can be
+perfectly reachable. Across a router its MAC can't be seen; such an answer
+still turns the ping on by default.
+
 The result only chooses the default and explains it; the person setting it
 up can always turn the ping on or off themselves.
 """
@@ -32,10 +37,14 @@ ARP_TABLE = "/proc/net/arp"
 KIND_HUB = "hub"  # YoLink prefix and this hub's own ID digits
 KIND_YOLINK = "yolink"  # YoLink prefix, different ending
 KIND_OTHER = "other"  # answered, but not a YoLink MAC
-KIND_NO_MAC = "no_mac"  # answered, but its MAC isn't visible (router or VPN between)
+KIND_NO_MAC = "no_mac"  # answered through a router or VPN: MAC not visible
 KIND_NO_ANSWER = "no_answer"  # nothing answered
 KIND_NO_HOST = "no_host"  # no address to check
-DEFAULT_ON = frozenset({KIND_HUB, KIND_YOLINK})
+# An answer through a router or VPN (VLANs, a VPN to another site) means the
+# address was reached on the user's own routed network, so it is almost
+# certainly the hub. The case to guard against, a different device using the
+# same address on this network, has a visible MAC and comes out as "other".
+DEFAULT_ON = frozenset({KIND_HUB, KIND_YOLINK, KIND_NO_MAC})
 
 
 @dataclass
@@ -61,9 +70,9 @@ class LocalCheck:
                 "one, so it's probably not your hub. Turn the ping on only if you're sure."
             ),
             KIND_NO_MAC: (
-                f"Something answered at {where}, but its MAC can't be seen from here "
-                "(a router or VPN is in between), so it can't be confirmed as your hub. "
-                "Turn the ping on if you know it is."
+                f"The hub's address {where} answered through a router or VPN (another "
+                "VLAN or site), so its MAC can't be seen to confirm it's the hub. "
+                "Leave the ping on unless you know something else uses this address."
             ),
             KIND_NO_ANSWER: (
                 f"Nothing answered at {where}. If the hub is at another location, "

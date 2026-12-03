@@ -3,6 +3,19 @@
 Each version's notes. A release on GitHub is made from its section here
 by running the Release workflow (Actions tab): see .github/workflows/release.yml.
 
+## 0.1.9
+
+### Changed
+- **A hub on another VLAN or reached over a VPN gets the ping by default.**
+  Across a router Home Assistant can't see the hub's MAC, so 0.1.8 left the
+  switch off there. But an answer through a router means the address was
+  reached on the user's own routed network (an office with a VLAN per floor,
+  or a VPN to another site), so it is almost certainly the hub; the switch
+  now starts on, with a note that the hub couldn't be confirmed by MAC. The
+  case the check guards against, a different device using the same address
+  on this network, still shows its MAC and still starts off. Subnet, mask
+  and gateway are not used, so large routed networks work.
+
 ## 0.1.8
 
 ### Added

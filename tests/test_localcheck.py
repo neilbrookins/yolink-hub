@@ -50,8 +50,12 @@ def test_arp_lookup():
 
 
 def test_switch_defaults():
-    assert lc.KIND_HUB in lc.DEFAULT_ON and lc.KIND_YOLINK in lc.DEFAULT_ON
-    for kind in (lc.KIND_OTHER, lc.KIND_NO_MAC, lc.KIND_NO_ANSWER, lc.KIND_NO_HOST):
+    # On: this hub, another YoLink device, or an answer through a router/VPN
+    # (other VLAN or site: MAC not visible). Off: a visible non-YoLink MAC
+    # (a different device at that address), no answer, no address.
+    for kind in (lc.KIND_HUB, lc.KIND_YOLINK, lc.KIND_NO_MAC):
+        assert kind in lc.DEFAULT_ON
+    for kind in (lc.KIND_OTHER, lc.KIND_NO_ANSWER, lc.KIND_NO_HOST):
         assert kind not in lc.DEFAULT_ON
 
 
