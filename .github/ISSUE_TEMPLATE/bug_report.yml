@@ -27,7 +27,7 @@ body:
     id: expected
     attributes:
       label: What did you expect?
-      description: If the YoLink app shows something different, say what it shows (a screenshot is even better: drag it into this box).
+      description: "If the YoLink app shows something different, say what it shows (a screenshot is even better: drag it into this box)."
     validations:
       required: true
   - type: input

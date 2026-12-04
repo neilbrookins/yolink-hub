@@ -1,4 +1,4 @@
-name: "Needs review" turned on
+name: "\"Needs review\" turned on"
 description: The hub's Needs review sensor turned on. These reports teach the integration about new hub models, codes and fields.
 labels: [needs review]
 body:
