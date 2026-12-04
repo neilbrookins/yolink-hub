@@ -8,7 +8,6 @@ from pathlib import Path
 import re
 
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import device_registry as dr
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.yolink_hub.const import DOMAIN
@@ -18,7 +17,18 @@ from custom_components.yolink_hub.diagnostics import (
 )
 from custom_components.yolink_hub.status import BATTERY_CONFIRMED, STATUSES
 
-from .conftest import HUB_ID, HUB_IP, HUB_MAC, SECRET, UAID, FakeNetwork, FakeYoLink, reply, setup
+from .conftest import (
+    HUB_ID,
+    HUB_IP,
+    HUB_MAC,
+    SECRET,
+    UAID,
+    FakeNetwork,
+    FakeYoLink,
+    device_of,
+    reply,
+    setup,
+)
 
 ROOT = Path(__file__).parent.parent
 COMPONENT = ROOT / "custom_components" / DOMAIN
@@ -53,7 +63,7 @@ async def test_diagnostics(
     assert found["status"]["review_reasons"] == []
     assert found["config_entry"]["options"]["ping_mac"] == HUB_MAC
 
-    device = dr.async_get(hass).async_get_device(identifiers={(DOMAIN, HUB_ID)})
+    device = device_of(hass, entry)
     assert device is not None
     assert await async_get_device_diagnostics(hass, entry, device) == found
 

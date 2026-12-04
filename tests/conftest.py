@@ -291,3 +291,13 @@ def state(hass: HomeAssistant, platform: str, key: str) -> Any:
     found = hass.states.get(entity_id(hass, platform, key))
     assert found is not None
     return found
+
+
+def device_of(hass: HomeAssistant, entry: MockConfigEntry) -> Any:
+    """The hub's device (one per entry)."""
+    from homeassistant.helpers import device_registry as dr
+
+    registry = dr.async_get(hass)
+    devices = dr.async_entries_for_config_entry(registry, entry.entry_id)
+    assert len(devices) == 1
+    return devices[0]

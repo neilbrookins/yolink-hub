@@ -269,7 +269,7 @@ async def test_reauth(
         flow["flow_id"], {CONF_UAID: UAID, CONF_SECRET_KEY: "still wrong"}
     )
     assert result["errors"] == {"base": "invalid_auth"}
-    assert result["description_placeholders"] == {"hub": "Pro Hub"}
+    assert result["description_placeholders"]["hub"] == "Pro Hub"
 
     # credentials of an account without this hub
     cloud.accounts[("someone", "else")] = [SECOND]

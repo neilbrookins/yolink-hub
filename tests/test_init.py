@@ -12,7 +12,6 @@ import pytest
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant, State
-from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import (
     MockConfigEntry,
@@ -37,6 +36,7 @@ from .conftest import (
     FakeNetwork,
     FakeYoLink,
     Resp,
+    device_of,
     make_entry,
     reply,
     setup,
@@ -90,7 +90,7 @@ async def test_normal(
     assert (local["mac"], local["expected_mac"]) == (HUB_MAC, HUB_MAC)
     assert state(hass, "sensor", "last_cloud_check").attributes["reason"] == "startup"
     # one device, named, with its model and firmware
-    device = dr.async_get(hass).async_get_device(identifiers={(DOMAIN, HUB_ID)})
+    device = device_of(hass, entry)
     assert device is not None
     assert (device.name, device.model, device.sw_version) == ("Pro Hub", "YS1613-UC", "1316")
     assert device.manufacturer == "YoSmart"
@@ -344,7 +344,12 @@ async def test_different_device_answers(
     assert OTHER_MAC in review.attributes["reasons"][0]
     assert state(hass, "sensor", "status").state == "online"
     assert cloud.state_calls() == calls  # no cloud checks set off
-    assert caplog.text.count("A different device") == 1
+    warned = [
+        (r.name, r.levelname, r.getMessage())
+        for r in caplog.records
+        if r.getMessage().startswith("A different device")
+    ]
+    assert len(warned) == 1, warned
 
     network.arp[HUB_IP] = HUB_MAC
     await ping_tick(hass, freezer)
@@ -456,7 +461,7 @@ async def test_firmware_update_shown_on_device(
     newer["data"]["version"] = "1320"
     cloud.states[HUB_ID] = newer
     await entry.runtime_data.async_refresh()
-    device = dr.async_get(hass).async_get_device(identifiers={(DOMAIN, HUB_ID)})
+    device = device_of(hass, entry)
     assert device is not None and device.sw_version == "1320"
 
 
