@@ -7,7 +7,10 @@ from ipaddress import ip_address
 import logging
 from typing import Any
 
-import voluptuous as vol
+try:  # Home Assistant 2026.9 and later validate with probatio
+    import probatio as vol
+except ImportError:  # (before: voluptuous, which probatio replaces)
+    import voluptuous as vol  # type: ignore[no-redef, import-not-found, unused-ignore]
 
 from homeassistant.config_entries import (
     ConfigEntry,

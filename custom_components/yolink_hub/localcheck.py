@@ -153,7 +153,7 @@ class Pinger:
                 return False
             self._privileged = privileged
             self.address = result.address
-            return result.is_alive
+            return bool(result.is_alive)
         _LOGGER.error("No permission to send ping packets")
         return False
 
