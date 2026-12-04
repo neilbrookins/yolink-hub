@@ -1,20 +1,18 @@
 """Tests for localcheck.py: is the device at the hub's address really the hub?"""
 
-import importlib.util
-import pathlib
-import sys
-import types
+from __future__ import annotations
 
-ROOT = pathlib.Path(__file__).resolve().parents[1]
-PKG = ROOT / "custom_components" / "yolink_hub"
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+from unittest.mock import patch
 
-# Load localcheck.py on its own, with icmplib stubbed and const.py real.
-sys.modules.setdefault("icmplib", types.SimpleNamespace(SocketPermissionError=Exception, async_ping=None))
-pkg = types.ModuleType("yh"); pkg.__path__ = [str(PKG)]; sys.modules["yh"] = pkg
-for name in ("const", "localcheck"):
-    spec = importlib.util.spec_from_file_location(f"yh.{name}", PKG / f"{name}.py")
-    mod = importlib.util.module_from_spec(spec); sys.modules[f"yh.{name}"] = mod; spec.loader.exec_module(mod)
-lc = sys.modules["yh.localcheck"]
+from icmplib import SocketPermissionError
+import pytest
+
+from homeassistant.core import HomeAssistant
+
+from custom_components.yolink_hub import localcheck as lc
 
 HUB_ID = "d88b4c1613010158"  # Neil's Pro Hub (YS1613-UC)
 HUB_MAC = "d8:8b:4c:05:01:58"  # its MAC, from the router's DHCP log
@@ -64,8 +62,64 @@ def test_messages():
         assert lc.LocalCheck("192.168.0.250", kind, HUB_MAC).message
 
 
-if __name__ == "__main__":
-    tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
-    for t in tests:
-        t(); print("PASS", t.__name__)
-    print(f"{len(tests)} tests passed")
+
+# ---- the ping itself
+
+
+def fake_ping(denied: set[bool], alive: bool = True, error: Exception | None = None) -> Any:
+    async def ping(host: str, **kwargs: Any) -> SimpleNamespace:
+        if kwargs["privileged"] in denied:
+            raise SocketPermissionError(kwargs["privileged"])
+        if error:
+            raise error
+        return SimpleNamespace(address="192.168.0.250", is_alive=alive)
+
+    return ping
+
+
+async def test_ping_unprivileged_first() -> None:
+    pinger = lc.Pinger()
+    with patch.object(lc, "async_ping", fake_ping(set())):
+        assert await pinger.ping("hub.lan") is True
+    assert pinger.address == "192.168.0.250"  # (the name looked up)
+
+
+async def test_ping_falls_back_to_privileged() -> None:
+    pinger = lc.Pinger()
+    with patch.object(lc, "async_ping", fake_ping({False})):
+        assert await pinger.ping("192.168.0.250") is True
+        assert await pinger.ping("192.168.0.250") is True  # remembered
+    assert pinger._privileged is True
+
+
+async def test_ping_not_permitted(caplog: pytest.LogCaptureFixture) -> None:
+    with patch.object(lc, "async_ping", fake_ping({False, True})):
+        assert await lc.Pinger().ping("192.168.0.250") is False
+    assert "No permission to send ping packets" in caplog.text
+
+
+async def test_ping_name_not_found() -> None:
+    with patch.object(lc, "async_ping", fake_ping(set(), error=OSError("unknown host"))):
+        assert await lc.Pinger().ping("nohub.lan") is False
+
+
+def test_read_arp_table(tmp_path: Path) -> None:
+    table = tmp_path / "arp"
+    table.write_text(ARP)
+    with patch.object(lc, "ARP_TABLE", str(table)):
+        assert lc.read_arp_mac("192.168.0.250") == HUB_MAC
+    with patch.object(lc, "ARP_TABLE", str(tmp_path / "missing")):
+        assert lc.read_arp_mac("192.168.0.250") is None
+
+
+async def test_check(hass: HomeAssistant, tmp_path: Path) -> None:
+    table = tmp_path / "arp"
+    table.write_text(ARP)
+    with patch.object(lc, "ARP_TABLE", str(table)):
+        assert (await lc.async_check(hass, " ", HUB_ID)).kind == lc.KIND_NO_HOST
+        with patch.object(lc, "async_ping", fake_ping(set(), alive=False)):
+            assert (await lc.async_check(hass, "192.168.0.250", HUB_ID)).kind == lc.KIND_NO_ANSWER
+        with patch.object(lc, "async_ping", fake_ping(set())):
+            found = await lc.async_check(hass, "192.168.0.250", HUB_ID)
+    assert (found.kind, found.mac) == (lc.KIND_HUB, HUB_MAC)
+    assert HUB_MAC in found.message

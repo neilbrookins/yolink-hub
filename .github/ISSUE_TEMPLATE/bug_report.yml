@@ -1,0 +1,66 @@
+name: Something isn't working
+description: A sensor shows the wrong thing, setup fails, or the integration stops working.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting this. The **diagnostics file** below lets us see what your hub and the YoLink cloud actually said, so we can usually help on the first reply instead of asking questions back and forth.
+
+        ### How to download diagnostics (about 30 seconds)
+        1. In Home Assistant, go to **Settings → Devices & services**, then click **YoLink Hub**.
+        2. Click your hub's **device** (for example, "Pro Hub") to open its device page.
+        3. On the device page, click the **⋮** (three dots) menu, then **Download diagnostics**. A `.json` file is saved to your computer.
+           (It's also on the YoLink Hub integration page, in the **⋮** menu beside the hub.)
+        4. Open that file in any text editor (Notepad, TextEdit), select everything, copy it, and paste it into the **Diagnostics** box below.
+
+        Your UAID, Secret Key, access tokens and Wi-Fi network name are **removed automatically** before the file is saved, so it's safe to paste here. It does include the hub's LAN IP and MAC address, which are only useful on your own network.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you see, and when? Which entity was wrong, and what did it show?
+      placeholder: "Example: Status showed Offline for 10 minutes this morning, but the YoLink app showed the hub online the whole time."
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+      description: If the YoLink app shows something different, say what it shows (a screenshot is even better: drag it into this box).
+    validations:
+      required: true
+  - type: input
+    id: hub-model
+    attributes:
+      label: Hub model
+      description: Shown on the hub's device page in Home Assistant, or in the YoLink app under the hub's Details.
+      placeholder: "YS1613-UC (Pro Hub)"
+    validations:
+      required: true
+  - type: input
+    id: ha-version
+    attributes:
+      label: Home Assistant version
+      description: Settings → About.
+      placeholder: "2026.12.0"
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: Paste the whole diagnostics file here (see "How to download diagnostics" above). If setup itself fails, there's no device page yet; write "setup fails" and add the log lines below instead.
+      render: json
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log lines (optional, but very helpful)
+      description: |
+        For problems that come and go, a debug log shows each check as it happens:
+        1. **Settings → Devices & services → YoLink Hub**, then the **⋮** menu → **Enable debug logging**.
+        2. Wait until the problem happens again.
+        3. Same menu → **Disable debug logging**. Your browser downloads the log; paste the lines that mention `yolink_hub` here.
+      render: text

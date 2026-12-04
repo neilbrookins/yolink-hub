@@ -24,10 +24,14 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import logging
+from typing import TYPE_CHECKING
 
 from icmplib import SocketPermissionError, async_ping
 
 from .const import PING_COUNT, PING_INTERVAL_WITHIN, PING_TIMEOUT
+
+if TYPE_CHECKING:
+    from homeassistant.core import HomeAssistant
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -154,7 +158,9 @@ class Pinger:
         return False
 
 
-async def async_check(hass, host: str, hub_id: str, pinger: Pinger | None = None) -> LocalCheck:
+async def async_check(
+    hass: HomeAssistant, host: str, hub_id: str, pinger: Pinger | None = None
+) -> LocalCheck:
     """Ping host and identify what answered."""
     host = (host or "").strip()
     if not host:

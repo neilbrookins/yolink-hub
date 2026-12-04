@@ -1,0 +1,22 @@
+# Only the tests' settings: the integration itself is custom_components/yolink_hub
+# (see tests/, and .github/workflows/tests.yml for how they run).
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+# (Home Assistant installs its httpx alias before respx is imported:
+# pytest-homeassistant's README)
+addopts = "-p no:respx"
+pythonpath = ["."]
+testpaths = ["tests"]
+
+# Strict typing (the quality scale's Platinum): checked in
+# .github/workflows/tests.yml against Home Assistant's own type hints.
+[tool.mypy]
+files = ["custom_components/yolink_hub"]
+strict = true
+warn_unreachable = true
+
+[[tool.mypy.overrides]]
+module = ["icmplib", "icmplib.*"]
+ignore_missing_imports = true

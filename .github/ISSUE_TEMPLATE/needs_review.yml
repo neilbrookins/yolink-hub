@@ -1,0 +1,48 @@
+name: "Needs review" turned on
+description: The hub's Needs review sensor turned on. These reports teach the integration about new hub models, codes and fields.
+labels: [needs review]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Needs review** turns on when the YoLink cloud sends something the integration hasn't seen before: a new battery code, a new field, or a new reply code. Your report lets us match it to the YoLink app's wording, so the next version shows it properly for everyone. Thank you!
+
+        ### How to download diagnostics (about 30 seconds)
+        Download diagnostics **while Needs review is still on**, so the file contains what triggered it.
+        1. In Home Assistant, go to **Settings → Devices & services**, then click **YoLink Hub**.
+        2. Click your hub's **device** (for example, "Pro Hub") to open its device page.
+        3. On the device page, click the **⋮** (three dots) menu, then **Download diagnostics**. A `.json` file is saved to your computer.
+           (It's also on the YoLink Hub integration page, in the **⋮** menu beside the hub.)
+        4. Open that file in any text editor, select everything, copy it, and paste it into the **Diagnostics** box below.
+
+        Your UAID, Secret Key, access tokens and Wi-Fi network name are removed automatically, so it's safe to paste here.
+  - type: textarea
+    id: reasons
+    attributes:
+      label: Reasons shown
+      description: "On the hub's device page, click **Needs review** and then **Attributes**: copy the reasons listed there."
+      placeholder: "Battery state code 4 seen (YoLink docs: battery under maintenance); check the YoLink app's wording"
+    validations:
+      required: true
+  - type: textarea
+    id: app
+    attributes:
+      label: What the YoLink app shows
+      description: In the YoLink app, open the hub and take screenshots of its main screen and its **Details** screen, at the same time as Needs review is on. Drag the screenshots into this box.
+    validations:
+      required: true
+  - type: input
+    id: hub-model
+    attributes:
+      label: Hub model
+      placeholder: "YS1613-UC (Pro Hub)"
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: Paste the whole diagnostics file here (see "How to download diagnostics" above).
+      render: json
+    validations:
+      required: true

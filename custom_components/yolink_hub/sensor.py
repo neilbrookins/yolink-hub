@@ -15,14 +15,13 @@ from homeassistant.components.sensor import (
     SensorEntity,
     SensorEntityDescription,
 )
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.util import dt as dt_util
 
-from .coordinator import YoLinkHubCoordinator
+from .coordinator import YoLinkHubConfigEntry, YoLinkHubCoordinator
 from .entity import YoLinkHubEntity
 from .status import (
     BATTERY_CONFIRMED,
@@ -37,6 +36,10 @@ def _connected(value: bool | None) -> str | None:
     if value is None:
         return None
     return "connected" if value else "not_connected"
+
+
+# The coordinator does all the polling; entities never update on their own.
+PARALLEL_UPDATES = 0
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -116,9 +119,12 @@ DESCRIPTIONS: tuple[HubSensorDescription, ...] = (
 
 
 async def async_setup_entry(
-    hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
+    hass: HomeAssistant,
+    entry: YoLinkHubConfigEntry,
+    async_add_entities: AddEntitiesCallback,
 ) -> None:
-    coordinator: YoLinkHubCoordinator = entry.runtime_data
+    """Add the hub's entities."""
+    coordinator = entry.runtime_data
     async_add_entities(
         [*(HubSensor(coordinator, desc) for desc in DESCRIPTIONS), BatterySinceSensor(coordinator)]
     )
@@ -185,7 +191,7 @@ class BatterySinceSensor(YoLinkHubEntity, RestoreEntity, SensorEntity):
                 self._exact = bool(last.attributes.get("exact_start"))
         self._track(self.coordinator.data)
 
-    def _track(self, data) -> None:
+    def _track(self, data: HubData | None) -> None:
         current = data.battery_state if data is not None and data.has_state else None
         if current is None:
             self._seen_live = False  # a change during this gap has no exact time

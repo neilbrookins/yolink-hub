@@ -45,6 +45,15 @@ Anything new or unexpected turns on **Needs review** and lists the reason, so it
 - a field the API hasn't returned before
 - a value of the wrong type
 
+## Supported hubs
+
+| Hub | Status |
+|---|---|
+| YoLink Pro Hub (YS1613-UC) | Tested: every entity and outage case checked against the YoLink app |
+| Other YoLink hubs (Hub YS1603, SpeakerHub YS1604, Local Hub YS1606, CellularHub, ...) | Expected to work through the same YoLink API, not yet tested |
+
+Have another hub? Please try it: anything it reports that hasn't been seen before turns on **Needs review**, and a ["Needs review" report](https://github.com/neilbrookins/yolink-hub/issues/new/choose) (with diagnostics) gets it added.
+
 ## Installation
 
 1. Press this button to open the integration in your Home Assistant's Marketplace (HACS before Home Assistant 2026.11), then download **YoLink Hub**:
@@ -57,6 +66,8 @@ Anything new or unexpected turns on **Needs review** and lists the reason, so it
 
 ## Setup
 
+If Home Assistant has already noticed the hub on your network, it's under **Settings → Devices & services → Discovered**: press **Add** there, with the address already filled in. Otherwise:
+
 1. In the YoLink app: **Settings → Account → Advanced Settings → User Access Credentials**. Tap **+** if none exist, then copy the **UAID** and **Secret Key**.
 2. Enter them in Home Assistant. If the account has more than one hub, pick one.
 3. Choose whether to **ping the hub on this network**. Turn it off if the hub is at another location: it's still monitored through the YoLink cloud. If it's on, enter the hub's LAN IP address (a DHCP reservation for the hub is recommended), how often to ping it (5–60 seconds, default 10), and how often to check the YoLink cloud (30–300 seconds, default 60).
@@ -65,6 +76,57 @@ Anything new or unexpected turns on **Needs review** and lists the reason, so it
 
 These settings can be changed later under the integration's **Configure** button.
 
+If the UAID and Secret Key are ever deleted or recreated in the YoLink app, Home Assistant shows **Re-authentication required** for the hub; enter the new ones there. Nothing else changes: entity IDs, history and automations are kept.
+
+## Use cases and examples
+
+- Know when the hub is running on its backup battery (a power outage at the hub), and when it's charging again.
+- Tell a YoLink cloud or internet outage apart from the hub itself being down, so you know whether your YoLink sensors' states can be trusted.
+- See when the hub's firmware changes.
+
+A phone alert when the hub loses AC power (the entity IDs depend on your hub's name):
+
+```yaml
+alias: YoLink hub on battery
+triggers:
+  - trigger: state
+    entity_id: sensor.pro_hub_dc
+    to: disconnected
+    for: "00:01:00"
+actions:
+  - action: notify.mobile_app_my_phone
+    data:
+      title: YoLink hub on battery
+      message: "The Pro Hub hub has lost AC power and is running on its battery."
+```
+
+A phone alert when the integration sees something new (please report it, see [Needs review](#needs-review)):
+
+```yaml
+alias: YoLink hub needs review
+triggers:
+  - trigger: state
+    entity_id: binary_sensor.pro_hub_needs_review
+    to: "on"
+actions:
+  - action: notify.mobile_app_my_phone
+    data:
+      title: YoLink hub needs review
+      message: "{{ state_attr('binary_sensor.pro_hub_needs_review', 'reasons') | join('; ') }}"
+```
+
+## How the data is updated
+
+The integration polls; YoLink doesn't push hub status. Every cloud check is one request to the YoLink cloud (`Hub.getState`), reusing the access token until it is about to expire. The local ping runs on its own, faster timer (below), and a change in it triggers cloud checks right away, so outages show within seconds while the cloud is asked only once a minute by default.
+
+## Known limitations
+
+- **No firmware "update available":** the YoLink API reports only the installed version, not whether a newer one is waiting.
+- **No battery percentage:** the API reports the battery's state (Supply, Charging, Standby), not its charge.
+- **Needs the YoLink cloud:** hub status comes from the YoLink cloud, so during a YoLink or internet outage only the local ping still reports (Status says which).
+- **One hub per entry:** each hub is added separately (the same credentials work for all of them).
+- The YoLink cloud sometimes refuses a token for a moment; that is retried quietly, and only flagged after three checks in a row.
+
 ## Notes
 
 - **Several hubs:** add the integration once for each hub. The same UAID and Secret Key work for every hub on the account; hubs already set up aren't offered again. Each hub gets its own device, local address and settings.
@@ -72,11 +134,27 @@ These settings can be changed later under the integration's **Configure** button
 - Polls the YoLink cloud API, reusing the access token until it is about to expire, so one check costs one API request.
 - The ping runs on its own, faster timer. When the hub stops answering, the cloud is checked at once; when it starts answering again, 5 seconds later, giving the hub time to reconnect to YoLink. Either way, the cloud is asked again every 5 seconds until it agrees with the ping, for at most a minute.
 - Uses its own User Access Credentials, separate from the official integration's login.
-- "Update available" for hub firmware isn't possible yet: the API reports only the installed version.
+
+## Troubleshooting
+
+- **Setup says the UAID or Secret Key was rejected:** copy them again from the YoLink app (Settings → Account → Advanced Settings → User Access Credentials). They are different from your YoLink login and from the official YoLink integration's sign-in.
+- **Local network is unavailable, or Needs review says a different device answers at the hub's address:** the hub's IP address changed and something else now has the old one. Give the hub a DHCP reservation in your router, then enter its address under **Configure**. (When Home Assistant can see the hub's DHCP requests, it follows the hub to its new address by itself.)
+- **Local network is always Disconnected:** check the address under Configure; it's shown on the hub's Ethernet or Wi-Fi sensor. If Home Assistant isn't allowed to send pings (rare; see the log for "No permission to send ping packets"), turn the ping off.
+- **Status says "YoLink cloud unreachable":** Home Assistant can't reach the YoLink cloud: an internet outage or a YoLink outage. The Local network sensor shows whether the hub itself is still up.
+- **Something still looks wrong:** turn on debug logging (**Settings → Devices & services → YoLink Hub → ⋮ → Enable debug logging**), wait for it to happen again, then disable it to download the log. [Open an issue](https://github.com/neilbrookins/yolink-hub/issues/new/choose); the form shows how to add the diagnostics file.
+
+## Removal
+
+1. **Settings → Devices & services → YoLink Hub**, then the **⋮** menu beside each hub → **Delete**.
+2. To remove the integration's files too: in Marketplace (or HACS), open **YoLink Hub**, then **⋮ → Remove**, and restart Home Assistant.
+3. Optionally, delete the User Access Credentials in the YoLink app if nothing else uses them.
 
 ## Tests
 
+The tests run against real Home Assistant (current release and beta) on every push and daily: [.github/workflows/tests.yml](.github/workflows/tests.yml). To run them yourself:
+
 ```
-python3 tests/test_status.py     # parsing, against real Pro Hub (YS1613-UC) API captures
-python3 tests/simulate_ha.py     # coordinator and entities with Home Assistant stubbed out
+pip install pytest-homeassistant icmplib pytest-cov
+pytest --cov=custom_components/yolink_hub     # setup, outages, ping, discovery, diagnostics, ...
+mypy                                          # strict type check (pip install homeassistant mypy)
 ```

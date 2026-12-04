@@ -1,0 +1,68 @@
+{
+  "entity": {
+    "binary_sensor": {
+      "local_network": {
+        "default": "mdi:lan-connect",
+        "state": {
+          "off": "mdi:lan-disconnect"
+        }
+      },
+      "yolink_cloud": {
+        "default": "mdi:cloud-check-outline",
+        "state": {
+          "off": "mdi:cloud-off-outline"
+        }
+      }
+    },
+    "sensor": {
+      "status": {
+        "default": "mdi:router-wireless",
+        "state": {
+          "offline": "mdi:router-wireless-off",
+          "offline_cloud_lan_ok": "mdi:router-wireless-off",
+          "cloud_down_lan_ok": "mdi:cloud-off-outline",
+          "cloud_down_lan_down": "mdi:cloud-off-outline",
+          "cloud_down": "mdi:cloud-off-outline",
+          "unexpected_response": "mdi:help-network-outline"
+        }
+      },
+      "dc": {
+        "default": "mdi:power-plug",
+        "state": {
+          "disconnected": "mdi:power-plug-off"
+        }
+      },
+      "battery": {
+        "default": "mdi:battery",
+        "state": {
+          "supply": "mdi:battery-arrow-down",
+          "charging": "mdi:battery-charging",
+          "code_0": "mdi:battery-remove",
+          "code_4": "mdi:battery-alert",
+          "unrecognized": "mdi:battery-unknown"
+        }
+      },
+      "battery_since": {
+        "default": "mdi:battery-clock"
+      },
+      "last_cloud_check": {
+        "default": "mdi:cloud-sync"
+      },
+      "firmware": {
+        "default": "mdi:chip"
+      },
+      "ethernet": {
+        "default": "mdi:ethernet",
+        "state": {
+          "not_connected": "mdi:ethernet-off"
+        }
+      },
+      "wifi": {
+        "default": "mdi:wifi",
+        "state": {
+          "not_connected": "mdi:wifi-off"
+        }
+      }
+    }
+  }
+}

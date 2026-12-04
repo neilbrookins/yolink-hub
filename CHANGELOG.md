@@ -3,6 +3,39 @@
 Each version's notes. A release on GitHub is made from its section here
 by running the Release workflow (Actions tab): see .github/workflows/release.yml.
 
+## 0.2.0
+
+Toward Home Assistant's integration quality scale (Bronze to Platinum).
+
+### Added
+- **Download diagnostics.** The hub's device page (and the integration's
+  ⋮ menu) has **Download diagnostics**: one file with the hub's latest raw
+  reply from the YoLink cloud, the settings, the ping results and what each
+  entity shows. The UAID, Secret Key, tokens, Wi-Fi network name and a
+  cellular hub's SIM/modem numbers are removed. GitHub's new issue forms
+  ask for it, with step-by-step directions.
+- **Re-authentication.** If YoLink refuses the UAID / Secret Key three
+  checks in a row (for example after the credentials were recreated in the
+  YoLink app), Home Assistant shows "Re-authentication required". Entering
+  the new ones keeps the hub's entities and history; other hubs set up with
+  the old credentials get the new ones too. Needs review still turns on.
+- **Discovery.** Home Assistant notices YoLink hubs on the network (MAC
+  prefix D8:8B:4C) and offers to set them up, with the address filled in
+  (and the UAID and Secret Key, when another hub is already set up). A hub
+  already set up is recognized, and if its address changes, the ping
+  follows it to the new one (only when the address was an IP, not a name).
+- **Icons for every state**: plug or plug-off for DC, battery charging or
+  discharging, Ethernet / Wi-Fi off, and so on.
+- **Help text under every setup field.**
+- **GitHub issue forms** for bugs, "Needs review" reports and ideas.
+
+### Changed
+- Tests now run against real Home Assistant (release and beta), every push
+  and daily, covering setup, Configure, re-authentication, discovery,
+  outages, the ping and diagnostics; strict type checking (mypy) too.
+- Rejected credentials are logged as an error once, not every check.
+- The YoLink client of an account is dropped when its last hub is removed.
+
 ## 0.1.10
 
 ### Changed

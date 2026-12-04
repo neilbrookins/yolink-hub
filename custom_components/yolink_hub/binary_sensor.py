@@ -11,16 +11,19 @@ from homeassistant.components.binary_sensor import (
     BinarySensorEntity,
     BinarySensorEntityDescription,
 )
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import DOMAIN
-from .coordinator import YoLinkHubCoordinator
+from .coordinator import YoLinkHubConfigEntry, YoLinkHubCoordinator
 from .entity import YoLinkHubEntity
 from .status import HubData
+
+
+# The coordinator does all the polling; entities never update on their own.
+PARALLEL_UPDATES = 0
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -66,9 +69,12 @@ DESCRIPTIONS: tuple[HubBinaryDescription, ...] = (
 
 
 async def async_setup_entry(
-    hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
+    hass: HomeAssistant,
+    entry: YoLinkHubConfigEntry,
+    async_add_entities: AddEntitiesCallback,
 ) -> None:
-    coordinator: YoLinkHubCoordinator = entry.runtime_data
+    """Add the hub's entities."""
+    coordinator = entry.runtime_data
     if not coordinator.local_host:
         # Ping turned off: remove the Local network sensor instead of leaving
         # it behind as "unavailable".

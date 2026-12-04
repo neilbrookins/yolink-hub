@@ -1,0 +1,21 @@
+name: Idea or request
+description: Something the integration could show or do.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like?
+      description: What should it show or do, and how would you use it (an automation, a dashboard)?
+    validations:
+      required: true
+  - type: textarea
+    id: app
+    attributes:
+      label: Where the YoLink app shows it (if it does)
+      description: If the YoLink app already shows this, a screenshot helps us find it in the YoLink API. Drag it into this box.
+  - type: input
+    id: hub-model
+    attributes:
+      label: Hub model
+      placeholder: "YS1613-UC (Pro Hub)"

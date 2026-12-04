@@ -1,0 +1,7 @@
+# New issues start from one of the forms here (bug, Needs review, idea), so
+# every report arrives with the diagnostics needed to help.
+blank_issues_enabled: false
+contact_links:
+  - name: Troubleshooting guide
+    url: https://github.com/neilbrookins/yolink-hub#troubleshooting
+    about: Common problems and their fixes, before opening an issue.

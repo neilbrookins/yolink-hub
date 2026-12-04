@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 from datetime import datetime, timedelta
 import logging
+from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
@@ -44,12 +45,17 @@ from .status import KNOWN_CODES, HubData, parse
 _LOGGER = logging.getLogger(__name__)
 
 
+type YoLinkHubConfigEntry = ConfigEntry[YoLinkHubCoordinator]
+
+
 class YoLinkHubCoordinator(DataUpdateCoordinator[HubData]):
     """Cloud checks on the update interval; pings on their own, faster timer."""
 
-    config_entry: ConfigEntry
+    config_entry: YoLinkHubConfigEntry
 
-    def __init__(self, hass: HomeAssistant, entry: ConfigEntry, api: YoLinkApi) -> None:
+    def __init__(
+        self, hass: HomeAssistant, entry: YoLinkHubConfigEntry, api: YoLinkApi
+    ) -> None:
         interval = entry.options.get(
             CONF_SCAN_INTERVAL, entry.data.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
         )
@@ -77,13 +83,33 @@ class YoLinkHubCoordinator(DataUpdateCoordinator[HubData]):
         self._cloud_was_down = False
         self._local: bool | None = None  # latest ping result
         self._pinging = False
-        self._reply: dict | None = None  # latest cloud reply (None = unreachable)
+        self._reply: dict[str, Any] | None = None  # latest cloud reply (None = unreachable)
         self._extra: list[str] = []
         self._checked_at: datetime | None = None
         self._check_reason = "startup"
         self._next_reason = "startup"
-        self._follow_up_task: asyncio.Task | None = None
+        self._follow_up_task: asyncio.Task[None] | None = None
         self._auth_failures = 0  # token refusals in a row
+
+    @property
+    def last_reply(self) -> dict[str, Any] | None:
+        """The YoLink cloud's latest reply as it came (for diagnostics)."""
+        return self._reply
+
+    @property
+    def local_mac(self) -> str | None:
+        """MAC address that last answered the ping."""
+        return self._local_mac
+
+    @property
+    def expected_mac(self) -> str | None:
+        """MAC address remembered as the hub's."""
+        return self._expected_mac
+
+    @property
+    def auth_failures(self) -> int:
+        """Token refusals in a row."""
+        return self._auth_failures
 
     async def async_start_pinging(self) -> None:
         """First ping now, then on the ping interval until the entry unloads."""
@@ -157,7 +183,7 @@ class YoLinkHubCoordinator(DataUpdateCoordinator[HubData]):
         data.cloud_check_reason = self._check_reason
         return data
 
-    async def _fetch_state(self) -> tuple[dict | None, list[str]]:
+    async def _fetch_state(self) -> tuple[dict[str, Any] | None, list[str]]:
         """Return (reply or None if the cloud is unreachable, extra review reasons)."""
         try:
             reply = await self.api.get_state(self.hub_type, self.hub_id, self._hub_token)
@@ -183,7 +209,11 @@ class YoLinkHubCoordinator(DataUpdateCoordinator[HubData]):
                 )
                 self._log_cloud(False, err)
                 return None, []
-            _LOGGER.error("%s", err)
+            if self._auth_failures == AUTH_FAILURES_BEFORE_REVIEW:
+                _LOGGER.error("%s", err)
+                # Home Assistant's "Re-authentication required" notice, where
+                # the new Secret Key can be entered without setting up again.
+                self.config_entry.async_start_reauth(self.hass)
             self._log_cloud(True)
             return {
                 "code": "credentials_rejected",
@@ -217,6 +247,8 @@ class YoLinkHubCoordinator(DataUpdateCoordinator[HubData]):
 
     async def _ping(self) -> bool | None:
         """Ping the hub. True/False, or None while a different device answers."""
+        if self.local_host is None:
+            return None
         alive = await self._pinger.ping(self.local_host)
         if not alive:
             return False

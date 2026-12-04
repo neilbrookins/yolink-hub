@@ -7,6 +7,10 @@
         "data": {
           "uaid": "UAID",
           "secret_key": "Secret Key"
+        },
+        "data_description": {
+          "uaid": "From the YoLink app: Settings > Account > Advanced Settings > User Access Credentials. One UAID covers every hub on the account.",
+          "secret_key": "Shown beside the UAID in the YoLink app. It is kept in Home Assistant only and is never included in diagnostics."
         }
       },
       "hub": {
@@ -14,7 +18,10 @@
         "data": {
           "hub_id": "Hub"
         },
-        "description": "Hubs already set up aren't listed. Add the integration again for each other hub; the same UAID and Secret Key work for every hub on the account."
+        "description": "Hubs already set up aren't listed. Add the integration again for each other hub; the same UAID and Secret Key work for every hub on the account.",
+        "data_description": {
+          "hub_id": "Each hub is set up on its own; add the integration again for the next one."
+        }
       },
       "local": {
         "title": "{hub}: local check and polling",
@@ -24,6 +31,24 @@
           "local_host": "Hub IP address on your network",
           "ping_interval": "Ping the hub every",
           "scan_interval": "Check the YoLink cloud every"
+        },
+        "data_description": {
+          "ping_enabled": "Ping the hub from Home Assistant to tell a hub outage from an internet or YoLink cloud outage. Turn it off if the hub is at another location.",
+          "local_host": "The hub's IP address (shown on its Ethernet or Wi-Fi sensor). A DHCP reservation in your router keeps it from changing; if it does change, Home Assistant follows the hub by its MAC address.",
+          "ping_interval": "How quickly a hub that stops answering is noticed (5 to 60 seconds). Pings are tiny and stay on your network.",
+          "scan_interval": "How often the YoLink cloud is asked for the hub's power, battery and connection (30 to 300 seconds). A ping change also triggers a check right away."
+        }
+      },
+      "reauth_confirm": {
+        "title": "New YoLink User Access Credentials",
+        "description": "YoLink has refused the UAID and Secret Key for {hub} several times in a row, often because the credentials were deleted or recreated in the YoLink app. Enter the current ones from Settings > Account > Advanced Settings > User Access Credentials. Other hubs set up with the old credentials get the new ones too.",
+        "data": {
+          "uaid": "UAID",
+          "secret_key": "Secret Key"
+        },
+        "data_description": {
+          "uaid": "From the YoLink app: Settings > Account > Advanced Settings > User Access Credentials. One UAID covers every hub on the account.",
+          "secret_key": "Shown beside the UAID in the YoLink app. It is kept in Home Assistant only and is never included in diagnostics."
         }
       }
     },
@@ -32,12 +57,16 @@
       "cannot_connect": "Could not reach the YoLink cloud. Try again.",
       "no_hubs": "No hub was found on this YoLink account.",
       "host_required": "Enter the hub's IP address, or turn the ping off.",
-      "confirm_ping": "The device at this address may not be your hub (see the address check). Submit again to ping it anyway."
+      "confirm_ping": "The device at this address may not be your hub (see the address check). Submit again to ping it anyway.",
+      "wrong_account": "These credentials work, but this hub isn't on that YoLink account."
     },
     "abort": {
       "already_configured": "This hub is already set up.",
-      "all_hubs_configured": "Every hub on this YoLink account is already set up."
-    }
+      "all_hubs_configured": "Every hub on this YoLink account is already set up.",
+      "reauth_successful": "The new credentials work. The hub's history and entities are kept.",
+      "already_in_progress": "This hub is already being set up."
+    },
+    "flow_title": "YoLink hub ({host})"
   },
   "options": {
     "step": {
@@ -49,7 +78,13 @@
           "ping_interval": "Ping the hub every",
           "scan_interval": "Check the YoLink cloud every"
         },
-        "description": "Address check: {check}"
+        "description": "Address check: {check}",
+        "data_description": {
+          "ping_enabled": "Ping the hub from Home Assistant to tell a hub outage from an internet or YoLink cloud outage. Turn it off if the hub is at another location.",
+          "local_host": "The hub's IP address (shown on its Ethernet or Wi-Fi sensor). A DHCP reservation in your router keeps it from changing; if it does change, Home Assistant follows the hub by its MAC address.",
+          "ping_interval": "How quickly a hub that stops answering is noticed (5 to 60 seconds). Pings are tiny and stay on your network.",
+          "scan_interval": "How often the YoLink cloud is asked for the hub's power, battery and connection (30 to 300 seconds). A ping change also triggers a check right away."
+        }
       }
     },
     "error": {

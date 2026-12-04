@@ -124,6 +124,11 @@ def _flatten(value: Any, prefix: str = "") -> dict[str, Any]:
     return {prefix: value} if prefix else {}
 
 
+def _dict(value: Any) -> dict[str, Any]:
+    """value if it's a dict, else an empty one."""
+    return value if isinstance(value, dict) else {}
+
+
 def _bool(value: Any, path: str, reasons: list[str]) -> bool | None:
     if value is None:
         return None
@@ -157,7 +162,7 @@ def parse(
 
     code = str(response.get("code", ""))
     desc = response.get("desc")
-    data = response.get("data") if isinstance(response.get("data"), dict) else {}
+    data = _dict(response.get("data"))
     hub = HubData(
         cloud_reachable=True,
         local_reachable=local_reachable,
@@ -186,15 +191,14 @@ def parse(
         version = data.get("version")
         hub.version = str(version) if version is not None else None
 
-        eth = data.get("eth") if isinstance(data.get("eth"), dict) else {}
+        eth = _dict(data.get("eth"))
         hub.eth = eth
         hub.eth_connected = _bool(eth.get("enable"), "eth.enable", reasons)
-        wifi = data.get("wifi") if isinstance(data.get("wifi"), dict) else {}
+        wifi = _dict(data.get("wifi"))
         hub.wifi = wifi
         hub.wifi_connected = _bool(wifi.get("enable"), "wifi.enable", reasons)
 
-        other = data.get("other") if isinstance(data.get("other"), dict) else {}
-        power = other.get("power") if isinstance(other.get("power"), dict) else {}
+        power = _dict(_dict(data.get("other")).get("power"))
         hub.dc = _bool(power.get("dc"), "other.power.dc", reasons)
         hub.battery_present = _bool(
             power.get("battery"), "other.power.battery", reasons

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+from ipaddress import ip_address
 import logging
 from typing import Any
 
@@ -13,8 +15,9 @@ from homeassistant.config_entries import (
     ConfigFlowResult,
     OptionsFlow,
 )
-from homeassistant.core import callback
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.device_registry import format_mac
 from homeassistant.helpers.selector import (
     BooleanSelector,
     NumberSelector,
@@ -27,6 +30,7 @@ from homeassistant.helpers.selector import (
     TextSelectorConfig,
     TextSelectorType,
 )
+from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 
 from .api import YoLinkApi, YoLinkAuthError, YoLinkCloudError
 from .const import (
@@ -51,7 +55,7 @@ from .const import (
     MIN_SCAN_INTERVAL,
 )
 
-from .localcheck import DEFAULT_ON, LocalCheck, async_check
+from .localcheck import DEFAULT_ON, LocalCheck, async_check, normalize_mac
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -81,7 +85,7 @@ class LocalSettings:
     Submit, after the form says what answered there.
     """
 
-    def __init__(self, hass, hub_id: str) -> None:
+    def __init__(self, hass: HomeAssistant, hub_id: str) -> None:
         self._hass = hass
         self._hub_id = hub_id
         self._check: LocalCheck | None = None
@@ -93,7 +97,9 @@ class LocalSettings:
             self._check = await async_check(self._hass, host, self._hub_id)
         return self._check
 
-    async def initial(self, host: str, current: dict[str, Any] | None) -> tuple[vol.Schema, dict[str, str]]:
+    async def initial(
+        self, host: str, current: dict[str, Any] | None
+    ) -> tuple[vol.Schema, dict[str, str]]:
         """Form for a first showing: switch on by default only for a YoLink MAC."""
         result = await self.check(host)
         current = current or {}
@@ -112,16 +118,16 @@ class LocalSettings:
         """(options to save, or None plus the form to show again with errors)."""
         host = (user_input.get(CONF_LOCAL_HOST) or "").strip()
         ping_on = bool(user_input.get(CONF_PING_ENABLED))
-        options = {
+        ping_every = int(user_input[CONF_PING_INTERVAL])
+        cloud_every = int(user_input[CONF_SCAN_INTERVAL])
+        options: dict[str, Any] = {
             CONF_PING_ENABLED: ping_on,
             CONF_LOCAL_HOST: host,
-            CONF_PING_INTERVAL: int(user_input[CONF_PING_INTERVAL]),
-            CONF_SCAN_INTERVAL: int(user_input[CONF_SCAN_INTERVAL]),
+            CONF_PING_INTERVAL: ping_every,
+            CONF_SCAN_INTERVAL: cloud_every,
             CONF_PING_MAC: None,
         }
-        schema = _settings_schema(
-            ping_on, host, options[CONF_PING_INTERVAL], options[CONF_SCAN_INTERVAL]
-        )
+        schema = _settings_schema(ping_on, host, ping_every, cloud_every)
         if not ping_on:
             return options, schema, {}, {}
         if not host:
@@ -138,6 +144,41 @@ class LocalSettings:
 
 def _is_hub(dev: dict[str, Any]) -> bool:
     return "hub" in str(dev.get("type", "")).lower()
+
+
+def _credentials_schema(uaid: str = "", secret: str = "") -> vol.Schema:
+    """UAID and Secret Key, with any known values filled in."""
+    return vol.Schema(
+        {
+            vol.Required(CONF_UAID, description={"suggested_value": uaid}): TextSelector(),
+            vol.Required(
+                CONF_SECRET_KEY, description={"suggested_value": secret}
+            ): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
+        }
+    )
+
+
+def _is_ip(host: str | None) -> bool:
+    try:
+        ip_address(host or "")
+    except ValueError:
+        return False
+    return True
+
+
+async def _devices(
+    hass: HomeAssistant, uaid: str, secret: str, errors: dict[str, str]
+) -> tuple[YoLinkApi, list[dict[str, Any]]] | None:
+    """The account's devices, or None with errors["base"] set."""
+    api = YoLinkApi(async_get_clientsession(hass), uaid, secret)
+    try:
+        return api, await api.device_list()
+    except YoLinkAuthError:
+        errors["base"] = "invalid_auth"
+    except YoLinkCloudError as err:
+        _LOGGER.warning("YoLink cloud error during setup: %s", err)
+        errors["base"] = "cannot_connect"
+    return None
 
 
 def _interval_selector(low: int, high: int, step: int) -> NumberSelector:
@@ -164,6 +205,7 @@ class YoLinkHubConfigFlow(ConfigFlow, domain=DOMAIN):
         self._api: YoLinkApi | None = None
         self._local: LocalSettings | None = None
         self._suggested_host = ""
+        self._discovered_host = ""  # from DHCP discovery
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Ask for the YoLink User Access Credentials."""
@@ -171,15 +213,9 @@ class YoLinkHubConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             uaid = user_input[CONF_UAID].strip()
             secret = user_input[CONF_SECRET_KEY].strip()
-            api = YoLinkApi(async_get_clientsession(self.hass), uaid, secret)
-            try:
-                devices = await api.device_list()
-            except YoLinkAuthError:
-                errors["base"] = "invalid_auth"
-            except YoLinkCloudError as err:
-                _LOGGER.warning("YoLink cloud error during setup: %s", err)
-                errors["base"] = "cannot_connect"
-            else:
+            found = await _devices(self.hass, uaid, secret, errors)
+            if found is not None:
+                api, devices = found
                 hubs = [d for d in devices if _is_hub(d)]
                 configured = {e.unique_id for e in self._async_current_entries()}
                 self._hubs = [h for h in hubs if h.get("deviceId") not in configured]
@@ -193,18 +229,115 @@ class YoLinkHubConfigFlow(ConfigFlow, domain=DOMAIN):
                     if len(self._hubs) == 1:
                         return await self._select_hub(self._hubs[0])
                     return await self.async_step_hub()
+        # A hub found on the network: offer the credentials already in use.
+        known: Mapping[str, Any] = {}
+        if self._discovered_host:
+            known = next(
+                (e.data for e in self._async_current_entries(include_ignore=False)), {}
+            )
         return self.async_show_form(
             step_id="user",
-            data_schema=vol.Schema(
-                {
-                    vol.Required(CONF_UAID): TextSelector(),
-                    vol.Required(CONF_SECRET_KEY): TextSelector(
-                        TextSelectorConfig(type=TextSelectorType.PASSWORD)
-                    ),
-                }
+            data_schema=_credentials_schema(
+                known.get(CONF_UAID, ""), known.get(CONF_SECRET_KEY, "")
             ),
             errors=errors,
         )
+
+    async def async_step_dhcp(self, discovery_info: DhcpServiceInfo) -> ConfigFlowResult:
+        """A YoLink device (MAC D8:8B:4C...) got an address on the network.
+
+        A hub already set up is recognized by the MAC its ping remembered: if
+        its address changed, the ping follows it. Anything else is offered
+        for setup, with the address filled in.
+        """
+        mac = format_mac(discovery_info.macaddress)
+        host = discovery_info.ip
+        for entry in self._async_current_entries(include_ignore=False):
+            opts = entry.options
+            if normalize_mac(opts.get(CONF_PING_MAC)) == mac:
+                old = opts.get(CONF_LOCAL_HOST)
+                # Only an address that was an IP; a name the user typed stays.
+                if opts.get(CONF_PING_ENABLED, bool(old)) and old != host and _is_ip(old):
+                    _LOGGER.info(
+                        "Hub %s moved from %s to %s; pinging the new address",
+                        entry.title, old, host,
+                    )
+                    self.hass.config_entries.async_update_entry(
+                        entry, options={**opts, CONF_LOCAL_HOST: host}
+                    )  # the entry reloads with it
+                return self.async_abort(reason="already_configured")
+            if opts.get(CONF_LOCAL_HOST) == host or str(
+                entry.data.get(CONF_HUB_ID, "")
+            ).lower().endswith(mac.replace(":", "")[-4:]):
+                # Its address, or a Pro Hub's ID ending (its MAC's last bytes).
+                return self.async_abort(reason="already_configured")
+        await self.async_set_unique_id(mac)  # so "Ignore" keeps it quiet
+        self._abort_if_unique_id_configured()
+        self._discovered_host = host
+        self.context["title_placeholders"] = {"host": host}
+        return await self.async_step_user()
+
+    async def async_step_reauth(self, entry_data: Mapping[str, Any]) -> ConfigFlowResult:
+        """YoLink kept refusing the UAID / Secret Key."""
+        return await self.async_step_reauth_confirm()
+
+    async def async_step_reauth_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """New User Access Credentials for a hub already set up."""
+        entry = self._get_reauth_entry()
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            uaid = user_input[CONF_UAID].strip()
+            secret = user_input[CONF_SECRET_KEY].strip()
+            found = await _devices(self.hass, uaid, secret, errors)
+            if found is not None:
+                devices = {d.get("deviceId"): d for d in found[1]}
+                hub = devices.get(entry.data[CONF_HUB_ID])
+                if hub is None:
+                    errors["base"] = "wrong_account"
+                else:
+                    self._update_account(entry, uaid, secret, devices)
+                    self.hass.config_entries.async_update_entry(
+                        entry,
+                        data={
+                            **entry.data,
+                            CONF_UAID: uaid,
+                            CONF_SECRET_KEY: secret,
+                            CONF_HUB_TOKEN: hub.get("token") or entry.data[CONF_HUB_TOKEN],
+                        },
+                    )  # the entry reloads with them
+                    return self.async_abort(reason="reauth_successful")
+        return self.async_show_form(
+            step_id="reauth_confirm",
+            data_schema=_credentials_schema(entry.data.get(CONF_UAID, "")),
+            errors=errors,
+            description_placeholders={"hub": entry.title},
+        )
+
+    def _update_account(
+        self,
+        entry: ConfigEntry,
+        uaid: str,
+        secret: str,
+        devices: dict[Any, dict[str, Any]],
+    ) -> None:
+        """Other hubs set up with the same old credentials get the new ones too."""
+        old = (entry.data.get(CONF_UAID), entry.data.get(CONF_SECRET_KEY))
+        for other in self._async_current_entries(include_ignore=False):
+            if (
+                other.entry_id == entry.entry_id
+                or (other.data.get(CONF_UAID), other.data.get(CONF_SECRET_KEY)) != old
+                or other.data.get(CONF_HUB_ID) not in devices
+            ):
+                continue
+            for flow in self.hass.config_entries.flow.async_progress_by_handler(
+                DOMAIN, match_context={"entry_id": other.entry_id}
+            ):
+                self.hass.config_entries.flow.async_abort(flow["flow_id"])
+            self.hass.config_entries.async_update_entry(
+                other, data={**other.data, CONF_UAID: uaid, CONF_SECRET_KEY: secret}
+            )
 
     async def async_step_hub(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Pick the hub when the account has more than one."""
@@ -256,8 +389,11 @@ class YoLinkHubConfigFlow(ConfigFlow, domain=DOMAIN):
                 description_placeholders={**placeholders, **extra},
             )
 
-        # Start from the address the hub reports for itself.
+        # Start from the address the hub reports for itself (or, failing
+        # that, the one it was discovered at).
+        self._suggested_host = self._discovered_host
         try:
+            assert self._api is not None
             reply = await self._api.get_state(hub["type"], hub["deviceId"], hub["token"])
             data = reply.get("data") or {}
             for link in ("eth", "wifi"):
@@ -276,6 +412,7 @@ class YoLinkHubConfigFlow(ConfigFlow, domain=DOMAIN):
     @staticmethod
     @callback
     def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
+        """Configure: the local ping and how often to check."""
         return YoLinkHubOptionsFlow()
 
 
@@ -286,6 +423,7 @@ class YoLinkHubOptionsFlow(OptionsFlow):
         self._local: LocalSettings | None = None
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """The same form as at setup."""
         if self._local is None:
             self._local = LocalSettings(self.hass, self.config_entry.data[CONF_HUB_ID])
         if user_input is not None:

@@ -82,6 +82,7 @@ class YoLinkApi:
                 raise YoLinkAuthError(
                     f"Token request rejected (HTTP {status}): {detail}"
                 )
+            assert isinstance(token, str)
             self._token = token
             self._token_expires = time.monotonic() + float(body.get("expires_in", 7200))
             _LOGGER.debug("Got a new YoLink access token")
