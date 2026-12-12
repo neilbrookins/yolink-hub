@@ -180,6 +180,27 @@ actions:
         tag: yolink_hub_review  # a newer alert replaces the older one
 ```
 
+### Testing your alerts
+
+After setting up the integration and an alert, test it once for real, so you know the alert reaches your phone before you need it. With the hub's device page open you can watch Status change as you go.
+
+**Hub problem alert:**
+1. Take the hub off the network:
+   - **Hub on Ethernet:** unplug its Ethernet cable.
+   - **Hub on Wi-Fi, without a backup battery:** unplug its power.
+   - **Hub on Wi-Fi with a backup battery** (such as the Pro Hub): unplugging the power won't take it offline, because it runs on its battery (and tests the battery alert instead). Block the hub in your router for a few minutes instead; most routers' apps can pause or block one device.
+2. Within a few seconds Status changes (for example to **Offline**; with the local ping turned off, within a minute or so). After 2 minutes, the "YoLink hub problem" alert arrives, saying which problem.
+3. Reconnect the hub. Within about a minute, Status is back to **Online** and the "YoLink hub back online after ... minutes" alert arrives.
+
+**Battery alert** (hubs with a backup battery):
+1. Unplug the hub's AC adapter. **DC** changes to Disconnected and **Battery** to Supply within a minute (the hub keeps running).
+2. After 1 minute, the "YoLink hub on battery" alert arrives.
+3. Plug it back in. **Battery** shows Charging for a while, then Standby.
+
+**Needs review alert:** this one can't be set off on purpose, since it waits for something new from YoLink. It sends to your phone the same way as the other two, so once they arrive, it will too.
+
+If an alert doesn't arrive, open the automation's **⋮ → Traces** to see whether it ran, and check that the `notify.` action names your phone (Settings → Devices & services → Mobile App lists them).
+
 ## How the data is updated
 
 The integration polls; YoLink doesn't push hub status. Every cloud check is one request to the YoLink cloud (`Hub.getState`), reusing the access token until it is about to expire. The local ping runs on its own, faster timer (below), and a change in it triggers cloud checks right away, so outages show within seconds while the cloud is asked only once a minute by default.
