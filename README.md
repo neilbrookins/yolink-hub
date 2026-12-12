@@ -81,9 +81,51 @@ If the UAID and Secret Key are ever deleted or recreated in the YoLink app, Home
 
 ## Use cases and examples
 
+- Know right away when the hub stops working: offline, not answering on your network, or cut off from the YoLink cloud. Until it's back, your YoLink sensors can't report, so their states in Home Assistant can't be trusted.
 - Know when the hub is running on its backup battery (a power outage at the hub), and when it's charging again.
 - Tell a YoLink cloud or internet outage apart from the hub itself being down, so you know whether your YoLink sensors' states can be trusted.
 - See when the hub's firmware changes.
+
+The most important one: a phone alert when the hub has a problem, and another when it's back. It covers every Status other than Online (the hub offline, not answering the local ping, or the YoLink cloud unreachable) and says which, in the same words as the Status sensor. Two minutes' grace keeps a brief blip from alerting; the "back online" alert comes only after a problem that was alerted:
+
+```yaml
+alias: YoLink hub problem
+mode: queued
+triggers:
+  - trigger: state
+    entity_id: sensor.pro_hub_status
+    not_to: [online, unavailable, unknown]  # (unavailable: Home Assistant starting)
+    for: "00:02:00"
+    id: problem
+  - trigger: state
+    entity_id: sensor.pro_hub_status
+    to: online
+    not_from: [unavailable, unknown]
+    id: back
+conditions:
+  - condition: or
+    conditions:
+      - condition: trigger
+        id: problem
+      - alias: Back after a problem long enough to have been alerted
+        condition: template
+        value_template: >
+          {{ trigger.id == 'back'
+             and (now() - trigger.from_state.last_changed).total_seconds() >= 120 }}
+actions:
+  - action: notify.mobile_app_my_phone
+    data:
+      title: >
+        {{ 'YoLink hub back online' if trigger.id == 'back' else 'YoLink hub problem' }}
+      message: >
+        {% if trigger.id == 'back' %}
+          The Pro Hub hub is back online after {{ relative_time(trigger.from_state.last_changed) }}.
+        {% else %}
+          The Pro Hub hub: {{ state_translated('sensor.pro_hub_status') }} (for 2 minutes).
+        {% endif %}
+      data:
+        tag: yolink_hub_status  # "back online" replaces the problem alert
+```
 
 A phone alert when the hub loses AC power (the entity IDs depend on your hub's name):
 

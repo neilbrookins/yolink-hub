@@ -6,6 +6,9 @@ by running the Release workflow (Actions tab): see .github/workflows/release.yml
 ## Unreleased
 
 ### Documentation
+- README: a first example automation for the integration's main purpose,
+  a phone alert when the hub has a problem (any Status other than Online,
+  after two minutes, saying which) and another when it's back online.
 - README: the example "needs review" phone alert now also alerts when a
   different reason appears while Needs review is already on, but not when
   only a number in a reason changes (such as the battery maintenance
