@@ -15,7 +15,8 @@ Everything appears on one **hub device** page. State names match the YoLink app'
 | Local network *(diagnostic)* | Connected / Disconnected | Ping of the hub's LAN address |
 | YoLink cloud *(diagnostic)* | Connected / Disconnected | Whether Home Assistant can reach the YoLink API |
 | DC | Connected / Disconnected | `other.power.dc` |
-| Battery | Supply / Charging / Standby | `other.power.batteryState` 1 / 2 / 3 |
+| Battery | Supply / Charging / Standby / Under Maintenance | `other.power.batteryState` 1 / 2 / 3 / 4 |
+| Battery maintenance remaining *(diagnostic)* | Time left while the battery is Under Maintenance (the app's "Remaining: 1 hrs 1 min"); unavailable otherwise | `other.power.maintenanceRemaining` (ms) |
 | Battery state since *(diagnostic)* | When the current battery state began, shown as "12 minutes ago" (the API has no charge percentage) | Tracked by the integration |
 | Last cloud check *(diagnostic)* | When the YoLink cloud was last asked, with the reason as an attribute | |
 | Firmware *(diagnostic)* | e.g. 1316 | `version` |
@@ -40,7 +41,7 @@ When the hub's state can't be read, DC, Battery, Firmware and network sensors go
 
 Anything new or unexpected turns on **Needs review** and lists the reason, so it can be compared with the YoLink app and added here:
 
-- battery state codes 0 and 4 (documented by YoLink, but the app's wording hasn't been confirmed yet) or any other unrecognized code
+- battery state code 0 (documented by YoLink, but the app's wording hasn't been confirmed yet) or any other unrecognized code
 - an unexpected API response code
 - a field the API hasn't returned before
 - a value of the wrong type
@@ -122,7 +123,7 @@ The integration polls; YoLink doesn't push hub status. Every cloud check is one 
 ## Known limitations
 
 - **No firmware "update available":** the YoLink API reports only the installed version, not whether a newer one is waiting.
-- **No battery percentage:** the API reports the battery's state (Supply, Charging, Standby), not its charge.
+- **No battery percentage:** the API reports the battery's state (Supply, Charging, Standby, Under Maintenance), not its charge.
 - **Needs the YoLink cloud:** hub status comes from the YoLink cloud, so during a YoLink or internet outage only the local ping still reports (Status says which).
 - **One hub per entry:** each hub is added separately (the same credentials work for all of them).
 - The YoLink cloud sometimes refuses a token for a moment; that is retried quietly, and only flagged after three checks in a row.

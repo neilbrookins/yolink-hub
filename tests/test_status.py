@@ -88,11 +88,26 @@ def _with_battery(code):
 
 
 def test_documented_battery_codes_flagged():
-    for code, state in ((0, "code_0"), (4, "code_4")):
+    for code, state in ((0, "code_0"),):
         hub = status.parse(_with_battery(code), True)
         assert hub.battery_state == state and hub.battery_code == code
         assert len(hub.review_reasons) == 1
         assert f"code {code}" in hub.review_reasons[0]
+
+
+def test_battery_under_maintenance():
+    """Code 4 with its countdown, as the app showed on 2026-12-12:
+    "Under Maintenance", "Remaining: 59 min 57 sec"."""
+    hub = status.parse(load("battery_maintenance"), True)
+    assert hub.battery_state == "under_maintenance" and hub.battery_code == 4
+    assert hub.maintenance_remaining == 3628.518
+    assert hub.review_reasons == []
+    odd = load("battery_maintenance")
+    odd["data"]["other"]["power"]["maintenanceRemaining"] = "soon"
+    hub = status.parse(odd, True)
+    assert hub.maintenance_remaining is None
+    assert hub.review_reasons == ["Unexpected battery maintenance time: 'soon'"]
+    assert status.parse(load("normal"), True).maintenance_remaining is None
 
 
 def test_unrecognized_battery_code_flagged():

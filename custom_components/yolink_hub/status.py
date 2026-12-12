@@ -23,16 +23,18 @@ BATTERY_CONFIRMED: dict[int, str] = {
     1: "supply",  # app: "Supply" (battery powering the hub)
     2: "charging",  # app: "Charging"
     3: "standby",  # app: "Standby"
+    # app Details: "Under Maintenance", with "Remaining: 1 hrs 1 min" below
+    # (the hub's main screen says "Standby"). First seen 2026-12-12, about an
+    # hour, with other.power.maintenanceRemaining counting down (ms).
+    4: "under_maintenance",
 }
 # Documented by YoLink (CellularHub docs) but not yet seen in the app:
 BATTERY_DOCUMENTED: dict[int, str] = {
     0: "code_0",  # YoLink docs: no battery connected
-    4: "code_4",  # YoLink docs: battery under maintenance
 }
 BATTERY_UNRECOGNIZED = "unrecognized"
 BATTERY_DOC_MEANING = {
     0: "no battery connected",
-    4: "battery under maintenance",
 }
 
 # Fields seen from the Pro Hub, plus the ones YoLink documents for hubs.
@@ -54,6 +56,7 @@ KNOWN_PATHS = frozenset(
         "other.power.dc",
         "other.power.battery",
         "other.power.batteryState",
+        "other.power.maintenanceRemaining",
         "cellular.enable",
         "cellular.iccid",
         "cellular.module.enable",
@@ -103,6 +106,7 @@ class HubData:
     battery_present: bool | None = None
     battery_code: int | None = None
     battery_state: str | None = None
+    maintenance_remaining: float | None = None  # seconds of battery maintenance left
     eth_connected: bool | None = None
     eth: dict[str, Any] = field(default_factory=dict)
     wifi_connected: bool | None = None
@@ -226,6 +230,13 @@ def parse(
                 else:
                     hub.battery_state = BATTERY_UNRECOGNIZED
                     reasons.append(f"Unrecognized battery state code {raw}")
+
+        if "maintenanceRemaining" in power:
+            raw_ms = power.get("maintenanceRemaining")
+            if isinstance(raw_ms, bool) or not isinstance(raw_ms, (int, float)):
+                reasons.append(f"Unexpected battery maintenance time: {raw_ms!r}")
+            else:
+                hub.maintenance_remaining = raw_ms / 1000  # milliseconds in the API
 
     if hub.online is True:
         hub.status = (

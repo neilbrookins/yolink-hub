@@ -134,8 +134,8 @@
           "supply": "Supply",
           "charging": "Charging",
           "standby": "Standby",
+          "under_maintenance": "Under Maintenance",
           "code_0": "Code 0 (app wording not yet confirmed)",
-          "code_4": "Code 4 (app wording not yet confirmed)",
           "unrecognized": "Unrecognized code"
         }
       },
@@ -161,6 +161,9 @@
       },
       "battery_since": {
         "name": "Battery state since"
+      },
+      "battery_maintenance_remaining": {
+        "name": "Battery maintenance remaining"
       }
     }
   }

@@ -38,8 +38,8 @@
           "supply": "mdi:battery-arrow-down",
           "charging": "mdi:battery-charging",
           "code_0": "mdi:battery-remove",
-          "code_4": "mdi:battery-alert",
-          "unrecognized": "mdi:battery-unknown"
+          "unrecognized": "mdi:battery-unknown",
+          "under_maintenance": "mdi:battery-sync"
         }
       },
       "battery_since": {
@@ -62,6 +62,9 @@
         "state": {
           "not_connected": "mdi:wifi-off"
         }
+      },
+      "battery_maintenance_remaining": {
+        "default": "mdi:timer-sand"
       }
     }
   }

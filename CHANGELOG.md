@@ -3,6 +3,16 @@
 Each version's notes. A release on GitHub is made from its section here
 by running the Release workflow (Actions tab): see .github/workflows/release.yml.
 
+## 0.2.1
+
+### Added
+- **Battery: Under Maintenance.** Battery state code 4, first seen on a Pro
+  Hub on 2026-12-12, now shows the YoLink app's wording (Details screen:
+  "Under Maintenance") instead of turning on Needs review.
+- **Battery maintenance remaining** (diagnostic): the time left, as the
+  app's "Remaining: 1 hrs 1 min" under Battery. Unavailable when the battery
+  isn't under maintenance.
+
 ## 0.2.0
 
 Toward Home Assistant's integration quality scale (Bronze to Platinum).

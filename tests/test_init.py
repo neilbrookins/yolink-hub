@@ -108,6 +108,11 @@ async def test_normal(
         ),
         ("ethernet_unplugged", True, {"status": "offline_cloud_lan_ok"}),
         ("normal", False, {"status": "online_no_ping"}),
+        (
+            "battery_maintenance",
+            True,
+            {"status": "online", "battery": "under_maintenance", "needs_review": "off"},
+        ),
     ],
 )
 async def test_captured_replies(
@@ -124,6 +129,20 @@ async def test_captured_replies(
     await setup(hass, entry)
     shown = states(hass)
     assert {key: shown[key] for key in expected} == expected
+
+
+async def test_battery_maintenance_remaining(
+    hass: HomeAssistant, cloud: FakeYoLink, network: FakeNetwork, entry: MockConfigEntry
+) -> None:
+    cloud.states[HUB_ID] = reply("battery_maintenance")
+    await setup(hass, entry)
+    remaining = state(hass, "sensor", "battery_maintenance_remaining")
+    assert remaining.attributes["unit_of_measurement"] == "min"
+    assert float(remaining.state) == pytest.approx(60.48, abs=0.01)  # 3628518 ms
+    cloud.states[HUB_ID] = reply("normal")
+    await entry.runtime_data.async_refresh()
+    remaining = state(hass, "sensor", "battery_maintenance_remaining")
+    assert remaining.state == STATE_UNAVAILABLE  # only while under maintenance
 
 
 async def test_cloud_down(
@@ -178,15 +197,15 @@ async def test_needs_review(
     hass: HomeAssistant, cloud: FakeYoLink, network: FakeNetwork, entry: MockConfigEntry
 ) -> None:
     odd = reply("normal")
-    odd["data"]["other"]["power"]["batteryState"] = 4
+    odd["data"]["other"]["power"]["batteryState"] = 0
     odd["data"]["newThing"] = 1
     cloud.states[HUB_ID] = odd
     await setup(hass, entry)
     review = state(hass, "binary_sensor", "needs_review")
     assert review.state == "on"
-    assert any("code 4" in reason for reason in review.attributes["reasons"])
+    assert any("code 0" in reason for reason in review.attributes["reasons"])
     assert any("newThing" in reason for reason in review.attributes["reasons"])
-    assert state(hass, "sensor", "battery").state == "code_4"
+    assert state(hass, "sensor", "battery").state == "code_0"
 
 
 async def test_unknown_code_renews_tokens(

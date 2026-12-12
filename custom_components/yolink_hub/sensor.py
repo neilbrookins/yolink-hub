@@ -15,7 +15,7 @@ from homeassistant.components.sensor import (
     SensorEntity,
     SensorEntityDescription,
 )
-from homeassistant.const import EntityCategory
+from homeassistant.const import EntityCategory, UnitOfTime
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
@@ -76,6 +76,17 @@ DESCRIPTIONS: tuple[HubSensorDescription, ...] = (
         ],
         value_fn=lambda d: d.battery_state,
         attrs_fn=lambda d: {"battery_state_code": d.battery_code},
+    ),
+    HubSensorDescription(
+        # The app's "Remaining: 1 hrs 1 min" under Battery, while it's Under
+        # Maintenance; unavailable otherwise.
+        key="battery_maintenance_remaining",
+        device_class=SensorDeviceClass.DURATION,
+        native_unit_of_measurement=UnitOfTime.SECONDS,
+        suggested_unit_of_measurement=UnitOfTime.MINUTES,
+        suggested_display_precision=0,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda d: d.maintenance_remaining,
     ),
     HubSensorDescription(
         key="last_cloud_check",
