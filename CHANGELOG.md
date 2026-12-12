@@ -7,8 +7,8 @@ by running the Release workflow (Actions tab): see .github/workflows/release.yml
 
 ### Documentation
 - README: "Testing your alerts", step by step for each example alert: how
-  to take the hub offline (Ethernet, Wi-Fi without a battery, or Wi-Fi with
-  a backup battery, which keeps running unplugged), what to expect and when,
+  to take the hub offline (its power switch, since a hub with a backup
+  battery keeps running unplugged, or unplugging it), what to expect and when,
   and where to look if an alert doesn't arrive.
 - README: a first example automation for the integration's main purpose,
   a phone alert when the hub has a problem (any Status other than Online,

@@ -185,12 +185,11 @@ actions:
 After setting up the integration and an alert, test it once for real, so you know the alert reaches your phone before you need it. With the hub's device page open you can watch Status change as you go.
 
 **Hub problem alert:**
-1. Take the hub off the network:
-   - **Hub on Ethernet:** unplug its Ethernet cable.
-   - **Hub on Wi-Fi, without a backup battery:** unplug its power.
-   - **Hub on Wi-Fi with a backup battery** (such as the Pro Hub): unplugging the power won't take it offline, because it runs on its battery (and tests the battery alert instead). Block the hub in your router for a few minutes instead; most routers' apps can pause or block one device.
+1. Turn the hub off:
+   - **Hub with a power switch** (such as the Pro Hub, which has one on its case): switch it off. Unplugging it isn't enough, because a hub with a backup battery keeps running on the battery (that tests the battery alert instead).
+   - **Hub without a power switch:** unplug its power. (A hub on Ethernet can also be tested by unplugging its Ethernet cable.)
 2. Within a few seconds Status changes (for example to **Offline**; with the local ping turned off, within a minute or so). After 2 minutes, the "YoLink hub problem" alert arrives, saying which problem.
-3. Reconnect the hub. Within about a minute, Status is back to **Online** and the "YoLink hub back online after ... minutes" alert arrives.
+3. Turn the hub back on (or plug it back in). Once it has started up and reconnected, which takes a minute or two, Status is back to **Online** and the "YoLink hub back online after ... minutes" alert arrives.
 
 **Battery alert** (hubs with a backup battery):
 1. Unplug the hub's AC adapter. **DC** changes to Disconnected and **Battery** to Supply within a minute (the hub keeps running).
