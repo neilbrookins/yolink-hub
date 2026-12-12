@@ -101,19 +101,41 @@ actions:
       message: "The Pro Hub hub has lost AC power and is running on its battery."
 ```
 
-A phone alert when the integration sees something new (please report it, see [Needs review](#needs-review)):
+A phone alert when the integration sees something new (please report it, see [Needs review](#needs-review)). It alerts when Needs review turns on, and again if a *different* reason appears while it's on. A reason can contain a value that changes every check, such as a countdown, so a reason whose numbers alone changed doesn't alert again:
 
 ```yaml
 alias: YoLink hub needs review
+mode: queued
 triggers:
   - trigger: state
     entity_id: binary_sensor.pro_hub_needs_review
     to: "on"
+    id: became_on
+  - trigger: state
+    entity_id: binary_sensor.pro_hub_needs_review
+    attribute: reasons
+    id: reasons_changed
+conditions:
+  - condition: state
+    entity_id: binary_sensor.pro_hub_needs_review
+    state: "on"
+  - condition: or
+    conditions:
+      - condition: trigger
+        id: became_on
+      - alias: The reasons changed, not just a number in them
+        condition: template
+        value_template: >
+          {% set a = trigger.from_state.attributes.reasons | default([]) | join('; ') | regex_replace('[0-9]+', '#') %}
+          {% set b = trigger.to_state.attributes.reasons | default([]) | join('; ') | regex_replace('[0-9]+', '#') %}
+          {{ a != b }}
 actions:
   - action: notify.mobile_app_my_phone
     data:
       title: YoLink hub needs review
       message: "{{ state_attr('binary_sensor.pro_hub_needs_review', 'reasons') | join('; ') }}"
+      data:
+        tag: yolink_hub_review  # a newer alert replaces the older one
 ```
 
 ## How the data is updated

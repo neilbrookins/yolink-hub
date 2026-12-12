@@ -3,6 +3,14 @@
 Each version's notes. A release on GitHub is made from its section here
 by running the Release workflow (Actions tab): see .github/workflows/release.yml.
 
+## Unreleased
+
+### Documentation
+- README: the example "needs review" phone alert now also alerts when a
+  different reason appears while Needs review is already on, but not when
+  only a number in a reason changes (such as the battery maintenance
+  countdown, which changes every check).
+
 ## 0.2.1
 
 ### Added
