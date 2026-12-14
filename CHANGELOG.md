@@ -6,6 +6,12 @@ by running the Release workflow (Actions tab): see .github/workflows/release.yml
 ## Unreleased
 
 ### Documentation
+- README: a second example automation that closes the gap in the hub
+  problem alert, which ignores unavailable so it stays quiet while Home
+  Assistant starts: a phone alert when Status has been unavailable for 10
+  minutes (the integration failed to load or stopped working), also checked
+  10 minutes after Home Assistant starts, and another when Status is
+  reporting again.
 - README: "Testing your alerts", step by step for each example alert: how
   to take the hub offline (its power switch, since a hub with a backup
   battery keeps running unplugged, or unplugging it), what to expect and when,

@@ -127,6 +127,77 @@ actions:
         tag: yolink_hub_status  # "back online" replaces the problem alert
 ```
 
+The alert above leaves out unavailable, so it stays quiet while Home Assistant starts. That leaves one gap: if the integration itself stops working (fails to load after a restart or an update, or crashes), Status stays unavailable and that alert never fires. This one covers the gap. It alerts when Status has been unavailable for 10 minutes, checks again 10 minutes after Home Assistant starts (for an integration that never loaded), and alerts again when Status is reporting again. An ordinary restart doesn't set it off, since Status is back well within the 10 minutes:
+
+```yaml
+alias: YoLink Hub integration problem
+mode: queued
+triggers:
+  - trigger: state
+    entity_id: sensor.pro_hub_status
+    to: [unavailable, unknown]
+    for: "00:10:00"
+    id: down
+  - trigger: homeassistant
+    event: start
+    id: startup
+  - trigger: state
+    entity_id: sensor.pro_hub_status
+    from: [unavailable, unknown]
+    not_to: [unavailable, unknown]
+    id: back
+actions:
+  - choose:
+      - conditions:
+          - condition: trigger
+            id: down
+        sequence:
+          - action: notify.mobile_app_my_phone
+            data:
+              title: YoLink Hub integration problem
+              message: >
+                The Pro Hub hub's Status has been {{ trigger.to_state.state }} for 10 minutes:
+                the YoLink Hub integration may have failed or stopped loading.
+                Check Settings > Devices & services > YoLink Hub.
+              data:
+                tag: yolink_hub_integration
+      - conditions:
+          - condition: trigger
+            id: startup
+        sequence:
+          - delay: "00:10:00"
+          - condition: state
+            entity_id: sensor.pro_hub_status
+            state: [unavailable, unknown]
+          - action: notify.mobile_app_my_phone
+            data:
+              title: YoLink Hub integration problem
+              message: >
+                The Pro Hub hub's Status is still {{ states('sensor.pro_hub_status') }}
+                10 minutes after Home Assistant started: the YoLink Hub integration may have
+                failed to load. Check Settings > Devices & services > YoLink Hub.
+              data:
+                tag: yolink_hub_integration
+      - conditions:
+          - condition: trigger
+            id: back
+          - alias: Back after an outage long enough to have been alerted
+            condition: template
+            value_template: >
+              {{ (trigger.to_state.last_changed - trigger.from_state.last_changed).total_seconds() >= 600 }}
+        sequence:
+          - action: notify.mobile_app_my_phone
+            data:
+              title: YoLink Hub integration recovered
+              message: >
+                The Pro Hub hub's Status is reporting again
+                ({{ state_translated('sensor.pro_hub_status') }}) after
+                {{ ((trigger.to_state.last_changed - trigger.from_state.last_changed).total_seconds() / 60) | round(0) | int }}
+                minutes {{ trigger.from_state.state }}.
+              data:
+                tag: yolink_hub_integration  # "recovered" replaces the problem alert
+```
+
 A phone alert when the hub loses AC power (the entity IDs depend on your hub's name):
 
 ```yaml
@@ -196,7 +267,9 @@ After setting up the integration and an alert, test it once for real, so you kno
 2. After 1 minute, the "YoLink hub on battery" alert arrives.
 3. Plug it back in. **Battery** shows Charging for a while, then Standby.
 
-**Needs review alert:** this one can't be set off on purpose, since it waits for something new from YoLink. It sends to your phone the same way as the other two, so once they arrive, it will too.
+**Needs review alert:** this one can't be set off on purpose, since it waits for something new from YoLink. It sends to your phone the same way as the hub problem and battery alerts, so once they arrive, it will too.
+
+**Integration problem alert:** this one can't be set off safely on purpose either, since it waits for the integration itself to fail. It too sends to your phone the same way as the hub problem and battery alerts.
 
 If an alert doesn't arrive, open the automation's **⋮ → Traces** to see whether it ran, and check that the `notify.` action names your phone (Settings → Devices & services → Mobile App lists them).
 
