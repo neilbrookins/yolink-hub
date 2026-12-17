@@ -6,6 +6,10 @@ by running the Release workflow (Actions tab): see .github/workflows/release.yml
 ## Unreleased
 
 ### Documentation
+- README: the hub problem alert now follows each outage in one run (alert,
+  wait for Online, then "back online"). Tested at home: the earlier version
+  missed the "back online" alert, because the hub shows "Offline in cloud,
+  reachable on LAN" for a few seconds as it reconnects.
 - README: a second example automation that closes the gap in the hub
   problem alert, which ignores unavailable so it stays quiet while Home
   Assistant starts: a phone alert when Status has been unavailable for 10

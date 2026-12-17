@@ -86,45 +86,35 @@ If the UAID and Secret Key are ever deleted or recreated in the YoLink app, Home
 - Tell a YoLink cloud or internet outage apart from the hub itself being down, so you know whether your YoLink sensors' states can be trusted.
 - See when the hub's firmware changes.
 
-The most important one: a phone alert when the hub has a problem, and another when it's back. It covers every Status other than Online (the hub offline, not answering the local ping, or the YoLink cloud unreachable) and says which, in the same words as the Status sensor. Two minutes' grace keeps a brief blip from alerting; the "back online" alert comes only after a problem that was alerted:
+The most important one: a phone alert when the hub has a problem, and another when it's back. It covers every Status other than Online (the hub offline, not answering the local ping, or the YoLink cloud unreachable) and says which, in the same words as the Status sensor. Two minutes' grace keeps a brief blip from alerting. One run follows the whole outage: it alerts, waits for Online, then sends "back online", so the short in-between states a hub passes through as it reconnects don't matter:
 
 ```yaml
 alias: YoLink hub problem
-mode: queued
+mode: single  # one outage at a time; changes between problem states don't alert again
+max_exceeded: silent
 triggers:
   - trigger: state
     entity_id: sensor.pro_hub_status
     not_to: [online, unavailable, unknown]  # (unavailable: Home Assistant starting)
     for: "00:02:00"
-    id: problem
-  - trigger: state
-    entity_id: sensor.pro_hub_status
-    to: online
-    not_from: [unavailable, unknown]
-    id: back
-conditions:
-  - condition: or
-    conditions:
-      - condition: trigger
-        id: problem
-      - alias: Back after a problem long enough to have been alerted
-        condition: template
-        value_template: >
-          {{ trigger.id == 'back'
-             and (now() - trigger.from_state.last_changed).total_seconds() >= 120 }}
 actions:
+  - variables:
+      since: "{{ trigger.to_state.last_changed.isoformat() }}"
   - action: notify.mobile_app_my_phone
     data:
-      title: >
-        {{ 'YoLink hub back online' if trigger.id == 'back' else 'YoLink hub problem' }}
+      title: YoLink hub problem
       message: >
-        {% if trigger.id == 'back' %}
-          The Pro Hub hub is back online after {{ relative_time(trigger.from_state.last_changed) }}.
-        {% else %}
-          The Pro Hub hub: {{ state_translated('sensor.pro_hub_status') }} (for 2 minutes).
-        {% endif %}
+        The Pro Hub hub: {{ state_translated('sensor.pro_hub_status') }} (for 2 minutes).
       data:
-        tag: yolink_hub_status  # "back online" replaces the problem alert
+        tag: yolink_hub_status  # "back online" replaces this alert
+  - wait_template: "{{ is_state('sensor.pro_hub_status', 'online') }}"
+  - action: notify.mobile_app_my_phone
+    data:
+      title: YoLink hub back online
+      message: >
+        The Pro Hub hub is back online after {{ relative_time(as_datetime(since)) }}.
+      data:
+        tag: yolink_hub_status
 ```
 
 The alert above leaves out unavailable, so it stays quiet while Home Assistant starts. That leaves one gap: if the integration itself stops working (fails to load after a restart or an update, or crashes), Status stays unavailable and that alert never fires. This one covers the gap. It alerts when Status has been unavailable for 10 minutes, checks again 10 minutes after Home Assistant starts (for an integration that never loaded), and alerts again when Status is reporting again. An ordinary restart doesn't set it off, since Status is back well within the 10 minutes:
@@ -260,12 +250,12 @@ After setting up the integration and an alert, test it once for real, so you kno
    - **Hub with a power switch** (such as the Pro Hub, which has one on its case): switch it off. Unplugging it isn't enough, because a hub with a backup battery keeps running on the battery (that tests the battery alert instead).
    - **Hub without a power switch:** unplug its power. (A hub on Ethernet can also be tested by unplugging its Ethernet cable.)
 2. Within a few seconds Status changes (for example to **Offline**; with the local ping turned off, within a minute or so). After 2 minutes, the "YoLink hub problem" alert arrives, saying which problem.
-3. Turn the hub back on (or plug it back in). Once it has started up and reconnected, which takes a minute or two, Status is back to **Online** and the "YoLink hub back online after ... minutes" alert arrives.
+3. Turn the hub back on (or plug it back in). Once it has started up and reconnected, which takes a minute or two, Status is back to **Online** (it may show another state for a few seconds on the way) and the "YoLink hub back online after ... minutes" alert arrives.
 
 **Battery alert** (hubs with a backup battery):
 1. Unplug the hub's AC adapter. **DC** changes to Disconnected and **Battery** to Supply within a minute (the hub keeps running).
 2. After 1 minute, the "YoLink hub on battery" alert arrives.
-3. Plug it back in. **Battery** shows Charging for a while, then Standby.
+3. Plug it back in. **DC** changes back to Connected and **Battery** shows Charging for a while, then Standby. This example has no "power restored" alert; the hub problem alert covers the hub actually going down.
 
 **Needs review alert:** this one can't be set off on purpose, since it waits for something new from YoLink. It sends to your phone the same way as the hub problem and battery alerts, so once they arrive, it will too.
 
