@@ -12,6 +12,10 @@ by running the Release workflow (Actions tab): see .github/workflows/release.yml
   decided when the hub is set up, by its model or by the hub's reply having
   no battery state. A hub set up before this version keeps these entities
   as they are; disable them on its device page if they don't apply.
+- Tests: the packages they use are held to the versions Home Assistant
+  itself pins. The daily run had failed since Dec 21, with no change to
+  YoLink Hub, after a Bluetooth library (habluetooth 10) came out that Home
+  Assistant 2026.12 isn't built for.
 
 ### Documentation
 - README: the hub problem alert now follows each outage in one run (alert,

@@ -41,6 +41,13 @@ jobs:
           # the integration's own requirement (manifest.json), and coverage:
           # the quality scale's Silver asks for over 95%
           pip install "icmplib>=3.0.3" pytest-cov
+          # Hold every installed package Home Assistant pins to Home
+          # Assistant's own version (its package_constraints.txt), as a real
+          # install does. Without this, a library released after Home
+          # Assistant (habluetooth 10, Dec 2026) broke every test.
+          constraints="$(python -c 'import homeassistant, os; print(os.path.join(os.path.dirname(homeassistant.__file__), "package_constraints.txt"))')"
+          pinned="$(pip freeze | cut -d= -f1 | grep -ixFf <(grep -oE '^[A-Za-z0-9_.-]+' "$constraints") || true)"
+          [ -z "$pinned" ] || pip install -c "$constraints" $pinned
           echo "### Home Assistant $(pip show homeassistant | sed -n 's/^Version: //p')" >> "$GITHUB_STEP_SUMMARY"
       - name: Tests
         run: |
