@@ -37,6 +37,7 @@ from .conftest import (
     FakeYoLink,
     Resp,
     device_of,
+    entity_id as eid,
     make_entry,
     reply,
     setup,
@@ -501,3 +502,51 @@ async def test_hubs_share_one_token(
     assert hass.data[DOMAIN]  # still used by the second hub
     assert await hass.config_entries.async_unload(second.entry_id)
     assert hass.data[DOMAIN] == {}
+
+
+# ---- hubs without a battery
+
+
+BATTERY_KEYS = ["dc", "battery", "battery_since", "battery_maintenance_remaining"]
+
+
+def _no_power_reply() -> dict:
+    bare = reply("normal")
+    bare["data"].pop("other")  # no power or battery fields at all
+    return bare
+
+
+@pytest.mark.parametrize(
+    ("model", "hub_reply"),
+    [
+        ("YS1603-UC", reply("normal")),  # known model, whatever it reports
+        ("YS9999-UC", _no_power_reply()),  # any hub that reports no battery state
+    ],
+)
+async def test_battery_entities_disabled_without_battery(
+    hass: HomeAssistant,
+    cloud: FakeYoLink,
+    network: FakeNetwork,
+    model: str,
+    hub_reply: dict,
+) -> None:
+    cloud.states[HUB_ID] = hub_reply
+    entry = make_entry(hub_model=model)
+    await setup(hass, entry)
+    registry = er.async_get(hass)
+    for key in BATTERY_KEYS:
+        entity = registry.async_get(eid(hass, "sensor", key))
+        assert entity is not None
+        assert entity.disabled_by is er.RegistryEntryDisabler.INTEGRATION, key
+        assert hass.states.get(entity.entity_id) is None
+    # everything else is still shown
+    assert state(hass, "sensor", "status").state == "online"
+    assert state(hass, "sensor", "firmware").state == "1316"
+
+
+async def test_battery_entities_enabled_on_pro_hub(
+    hass: HomeAssistant, cloud: FakeYoLink, network: FakeNetwork, entry: MockConfigEntry
+) -> None:
+    await setup(hass, entry)
+    for key in BATTERY_KEYS:
+        assert er.async_get(hass).async_get(eid(hass, "sensor", key)).disabled_by is None

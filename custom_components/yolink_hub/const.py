@@ -40,3 +40,8 @@ MANUFACTURER = "YoSmart"
 # A token refusal is flagged as rejected credentials only after this many
 # cloud checks in a row (YoLink sometimes refuses one for a moment).
 AUTH_FAILURES_BEFORE_REVIEW = 3
+
+# Hubs with no backup battery: their DC, Battery, Battery state since and
+# Battery maintenance remaining entities start disabled. The YoLink Hub
+# (YS1603-UC) has none; any hub whose reply has no battery state counts too.
+NO_BATTERY_MODELS = frozenset({"YS1603-UC"})

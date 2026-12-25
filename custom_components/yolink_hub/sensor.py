@@ -48,6 +48,7 @@ class HubSensorDescription(SensorEntityDescription):
 
     value_fn: Callable[[HubData], Any]
     needs_state: bool = True  # unavailable unless the hub's state came back
+    battery_only: bool = False  # disabled at setup on a hub without a battery
     attrs_fn: Callable[[HubData], dict[str, Any]] | None = None
 
 
@@ -62,12 +63,14 @@ DESCRIPTIONS: tuple[HubSensorDescription, ...] = (
     ),
     HubSensorDescription(
         key="dc",
+        battery_only=True,
         device_class=SensorDeviceClass.ENUM,
         options=["connected", "disconnected"],
         value_fn=lambda d: None if d.dc is None else ("connected" if d.dc else "disconnected"),
     ),
     HubSensorDescription(
         key="battery",
+        battery_only=True,
         device_class=SensorDeviceClass.ENUM,
         options=[
             *BATTERY_CONFIRMED.values(),
@@ -81,6 +84,7 @@ DESCRIPTIONS: tuple[HubSensorDescription, ...] = (
         # The app's "Remaining: 1 hrs 1 min" under Battery, while it's Under
         # Maintenance; unavailable otherwise.
         key="battery_maintenance_remaining",
+        battery_only=True,
         device_class=SensorDeviceClass.DURATION,
         native_unit_of_measurement=UnitOfTime.SECONDS,
         suggested_unit_of_measurement=UnitOfTime.MINUTES,
@@ -149,6 +153,8 @@ class HubSensor(YoLinkHubEntity, SensorEntity):
     def __init__(self, coordinator: YoLinkHubCoordinator, desc: HubSensorDescription) -> None:
         super().__init__(coordinator, desc.key)
         self.entity_description = desc
+        if desc.battery_only and not coordinator.has_battery:
+            self._attr_entity_registry_enabled_default = False
 
     @property
     def available(self) -> bool:
@@ -186,6 +192,8 @@ class BatterySinceSensor(YoLinkHubEntity, RestoreEntity, SensorEntity):
 
     def __init__(self, coordinator: YoLinkHubCoordinator) -> None:
         super().__init__(coordinator, "battery_since")
+        if not coordinator.has_battery:
+            self._attr_entity_registry_enabled_default = False
         self._for_state: str | None = None
         self._since: datetime | None = None
         self._exact = False

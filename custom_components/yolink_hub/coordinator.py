@@ -24,6 +24,7 @@ from homeassistant.util import dt as dt_util
 from .api import YoLinkApi, YoLinkAuthError, YoLinkCloudError
 from .const import (
     CONF_HUB_ID,
+    CONF_HUB_MODEL,
     CONF_HUB_TOKEN,
     CONF_HUB_TYPE,
     CONF_LOCAL_HOST,
@@ -36,6 +37,7 @@ from .const import (
     AUTH_FAILURES_BEFORE_REVIEW,
     DOMAIN,
     FOLLOW_UP_EVERY,
+    NO_BATTERY_MODELS,
     FOLLOW_UP_WINDOW,
     RECOVERY_FIRST_CHECK,
 )
@@ -105,6 +107,20 @@ class YoLinkHubCoordinator(DataUpdateCoordinator[HubData]):
     def expected_mac(self) -> str | None:
         """MAC address remembered as the hub's."""
         return self._expected_mac
+
+    @property
+    def has_battery(self) -> bool:
+        """Whether the hub has a backup battery (so DC and Battery mean something).
+
+        No for a model known to have none, or when the hub's reply carries no
+        battery state. If the hub couldn't be read yet, assume it has one.
+        """
+        if self.config_entry.data.get(CONF_HUB_MODEL) in NO_BATTERY_MODELS:
+            return False
+        data = self.data
+        if data is None or not data.has_state:
+            return True
+        return data.battery_state is not None or data.battery_present is True
 
     @property
     def auth_failures(self) -> int:

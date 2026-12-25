@@ -51,7 +51,8 @@ Anything new or unexpected turns on **Needs review** and lists the reason, so it
 | Hub | Status |
 |---|---|
 | YoLink Pro Hub (YS1613-UC) | Tested: every entity and outage case checked against the YoLink app |
-| Other YoLink hubs (Hub YS1603, SpeakerHub YS1604, Local Hub YS1606, CellularHub, ...) | Expected to work through the same YoLink API, not yet tested |
+| YoLink Hub (YS1603-UC) | In use. It has no backup battery, so its DC, Battery and battery diagnostic entities are added disabled |
+| Other YoLink hubs (SpeakerHub YS1604, Local Hub YS1606, CellularHub, ...) | Expected to work through the same YoLink API, not yet tested. A hub whose reply has no battery state gets the same battery entities disabled |
 
 Have another hub? Please try it: anything it reports that hasn't been seen before turns on **Needs review**, and a ["Needs review" report](https://github.com/neilbrookins/yolink-hub/issues/new/choose) (with diagnostics) gets it added.
 

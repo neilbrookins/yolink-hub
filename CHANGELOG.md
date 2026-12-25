@@ -3,7 +3,15 @@
 Each version's notes. A release on GitHub is made from its section here
 by running the Release workflow (Actions tab): see .github/workflows/release.yml.
 
-## Unreleased
+## 0.2.2
+
+### Changed
+- **Hubs without a backup battery**, such as the YoLink Hub (YS1603-UC):
+  DC, Battery, Battery state since and Battery maintenance remaining are
+  added disabled, so the device page shows only what the hub has. This is
+  decided when the hub is set up, by its model or by the hub's reply having
+  no battery state. A hub set up before this version keeps these entities
+  as they are; disable them on its device page if they don't apply.
 
 ### Documentation
 - README: the hub problem alert now follows each outage in one run (alert,
